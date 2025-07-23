@@ -1,0 +1,216 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+  compression:
+    enabled: true
+    mime-types: text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json
+  http2:
+    enabled: true
+
+spring:
+  application:
+    name: silky-whisper-shop
+  
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  
+  datasource:
+    url: jdbc:postgresql://${DATABASE_HOST:localhost}:${DATABASE_PORT:5432}/${DATABASE_NAME:silkywhispershop}
+    username: ${DATABASE_USER:silkywhisper}
+    password: ${DATABASE_PASSWORD:dev_password}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 300000
+      connection-timeout: 20000
+      auto-commit: false
+  
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        jdbc:
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+        batch_versioned_data: true
+    open-in-view: false
+  
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    validate-on-migrate: true
+    clean-disabled: true
+  
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+      timeout: 3000ms
+      lettuce:
+        pool:
+          max-active: 50
+          max-idle: 8
+          min-idle: 0
+  
+  cache:
+    type: redis
+    redis:
+      time-to-live: 3600000 # 1 hour
+      cache-null-values: false
+  
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID:}
+            client-secret: ${GOOGLE_CLIENT_SECRET:}
+            scope: profile,email
+          facebook:
+            client-id: ${FACEBOOK_CLIENT_ID:}
+            client-secret: ${FACEBOOK_CLIENT_SECRET:}
+            scope: email,public_profile
+  
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+  
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 50MB
+  
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    time-zone: America/Toronto
+
+# Application Configuration
+app:
+  name: Silky Whisper Shop
+  version: 1.0.0
+  description: High-SEO, legally compliant e-commerce platform for adult toys/lingerie in Ontario, Canada
+  
+  # JWT Configuration
+  jwt:
+    secret: ${JWT_SECRET:silkywhisper-super-secret-key-for-development-only-must-be-changed-in-production}
+    expiration: 86400000 # 24 hours
+    refresh-expiration: 604800000 # 7 days
+  
+  # CORS Configuration
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:3001}
+    allowed-methods: GET,POST,PUT,DELETE,OPTIONS,PATCH
+    allowed-headers: "*"
+    allow-credentials: true
+    max-age: 3600
+  
+  # Payment Configuration
+  payment:
+    stripe:
+      public-key: ${STRIPE_PUBLIC_KEY:}
+      secret-key: ${STRIPE_SECRET_KEY:}
+      webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+    paypal:
+      client-id: ${PAYPAL_CLIENT_ID:}
+      client-secret: ${PAYPAL_CLIENT_SECRET:}
+      mode: ${PAYPAL_MODE:sandbox}
+  
+  # File Upload Configuration
+  upload:
+    directory: ${UPLOAD_DIRECTORY:./uploads}
+    max-file-size: 10MB
+    allowed-extensions: jpg,jpeg,png,gif,webp
+  
+  # SEO Configuration
+  seo:
+    base-url: ${BASE_URL:http://localhost:8080}
+    default-meta:
+      title: "Silky Whisper Shop - Premium Adult Toys & Lingerie in Ontario"
+      description: "Discreet delivery of premium adult toys and lingerie across Ontario, Canada. Body-safe products with discreet packaging."
+      keywords: "adult toys,lingerie,Ontario,Canada,discreet delivery,body-safe"
+  
+  # Legal Compliance Configuration
+  compliance:
+    pipeda:
+      enabled: true
+      data-retention-days: 2555 # 7 years
+    age-verification:
+      minimum-age: 18
+      verification-required: true
+    ontario:
+      gst-rate: 0.05
+      hst-rate: 0.13
+      shipping-restrictions:
+        no-po-boxes: true
+        ontario-only: false
+
+# Internationalization
+locale:
+  default: en_CA
+  supported: en_CA,fr_CA,zh_CN
+  timezone: America/Toronto
+
+# Logging Configuration
+logging:
+  level:
+    com.silkywhisper: INFO
+    org.springframework.security: INFO
+    org.hibernate.SQL: WARN
+    org.hibernate.type.descriptor.sql.BasicBinder: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/silky-whisper-shop.log
+    max-size: 10MB
+    max-history: 30
+
+# Management Configuration
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when-authorized
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+# Swagger/OpenAPI Configuration
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+  show-actuator: false
+  info:
+    title: Silky Whisper Shop API
+    description: High-SEO, legally compliant e-commerce platform API
+    version: 1.0.0
+    contact:
+      name: Silky Whisper Shop Support
+      email: support@silkywhisper.ca
