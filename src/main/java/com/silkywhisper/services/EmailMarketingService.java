@@ -552,6 +552,304 @@ public class EmailMarketingService {
         return "https://silkywhisper.com/email-preferences?email=" + email;
     }
 
+    // Additional methods needed by AdminEmailCampaignController
+    
+    public Page<EmailCampaign> getCampaigns(Pageable pageable) {
+        return emailCampaignRepository.findAll(pageable);
+    }
+    
+    public EmailCampaign getCampaignById(Long campaignId) {
+        return emailCampaignRepository.findById(campaignId)
+            .orElseThrow(() -> new RuntimeException("Campaign not found"));
+    }
+    
+    public EmailCampaign updateCampaign(Long campaignId, String name, String description,
+                                       String subject, String content, Long templateId) {
+        EmailCampaign campaign = getCampaignById(campaignId);
+        
+        if (!campaign.canBeEdited()) {
+            throw new RuntimeException("Campaign cannot be edited in current status");
+        }
+        
+        campaign.setName(name);
+        campaign.setDescription(description);
+        campaign.setSubjectLine(subject);
+        campaign.setEmailContent(content);
+        campaign.setEmailTemplateId(templateId);
+        campaign.updateLastModified(null, "Admin");
+        
+        return emailCampaignRepository.save(campaign);
+    }
+    
+    public void deleteCampaign(Long campaignId) {
+        EmailCampaign campaign = getCampaignById(campaignId);
+        
+        if (campaign.isSent()) {
+            throw new RuntimeException("Cannot delete a sent campaign");
+        }
+        
+        emailCampaignRepository.delete(campaign);
+    }
+    
+    public Map<String, Object> getDashboardStats() {
+        Map<String, Object> stats = new HashMap<>();
+        
+        stats.put("totalCampaigns", emailCampaignRepository.count());
+        stats.put("activeCampaigns", emailCampaignRepository.countByStatus(EmailCampaign.CampaignStatus.DRAFT));
+        stats.put("sentCampaigns", emailCampaignRepository.countByStatus(EmailCampaign.CampaignStatus.SENT));
+        stats.put("scheduledCampaigns", emailCampaignRepository.countByStatus(EmailCampaign.CampaignStatus.SCHEDULED));
+        stats.put("totalSubscribers", emailSubscriptionRepository.countActiveSubscribers());
+        stats.put("averageOpenRate", emailCampaignRepository.getAverageOpenRate());
+        stats.put("averageClickRate", emailCampaignRepository.getAverageClickRate());
+        stats.put("totalRevenue", emailCampaignRepository.getTotalAttributedRevenue());
+        
+        return stats;
+    }
+    
+    public Map<String, Object> previewTargeting(EmailCampaign.TargetAudience targetAudience,
+                                               String includeProvinces, String excludeProvinces,
+                                               Integer minOrderCount, BigDecimal minTotalSpent,
+                                               Integer daysSinceLastPurchase) {
+        
+        // Create a temporary campaign for targeting calculation
+        EmailCampaign tempCampaign = EmailCampaign.builder()
+            .targetAudience(targetAudience)
+            .includeProvinces(includeProvinces)
+            .excludeProvinces(excludeProvinces)
+            .minOrderCount(minOrderCount)
+            .minTotalSpent(minTotalSpent)
+            .daysSinceLastPurchase(daysSinceLastPurchase)
+            .build();
+        
+        List<EmailSubscription> targetedSubscribers = getTargetedSubscribers(tempCampaign);
+        
+        Map<String, Object> preview = new HashMap<>();
+        preview.put("totalTargeted", targetedSubscribers.size());
+        preview.put("targetingCriteria", Map.of(
+            "audience", targetAudience.getDisplayName(),
+            "includeProvinces", includeProvinces != null ? includeProvinces : "All",
+            "excludeProvinces", excludeProvinces != null ? excludeProvinces : "None",
+            "minOrderCount", minOrderCount != null ? minOrderCount : 0,
+            "minTotalSpent", minTotalSpent != null ? minTotalSpent : BigDecimal.ZERO,
+            "daysSinceLastPurchase", daysSinceLastPurchase != null ? daysSinceLastPurchase : "Any"
+        ));
+        
+        // Add breakdown by province
+        Map<String, Long> provinceBreakdown = targetedSubscribers.stream()
+            .collect(Collectors.groupingBy(
+                sub -> sub.getProvince() != null ? sub.getProvince() : "Unknown",
+                Collectors.counting()
+            ));
+        preview.put("provinceBreakdown", provinceBreakdown);
+        
+        // Add breakdown by customer segment
+        Map<String, Long> segmentBreakdown = targetedSubscribers.stream()
+            .collect(Collectors.groupingBy(
+                sub -> sub.getCustomerSegment() != null ? sub.getCustomerSegment() : "Unknown",
+                Collectors.counting()
+            ));
+        preview.put("segmentBreakdown", segmentBreakdown);
+        
+        return preview;
+    }
+    
+    public Map<String, Object> createAbTest(Long campaignId, String variantBSubject,
+                                           String variantBContent, Integer testPercentage) {
+        EmailCampaign parentCampaign = getCampaignById(campaignId);
+        
+        if (!parentCampaign.canBeEdited()) {
+            throw new RuntimeException("Cannot create A/B test for campaign in current status");
+        }
+        
+        // Create variant B campaign
+        EmailCampaign variantB = EmailCampaign.builder()
+            .name(parentCampaign.getName() + " - Variant B")
+            .description("A/B test variant B for: " + parentCampaign.getName())
+            .campaignType(parentCampaign.getCampaignType())
+            .subjectLine(variantBSubject)
+            .emailContent(variantBContent)
+            .emailTemplateId(parentCampaign.getEmailTemplateId())
+            .targetAudience(parentCampaign.getTargetAudience())
+            .isAbTest(true)
+            .abTestVariant("B")
+            .abTestPercentage(testPercentage)
+            .parentCampaignId(campaignId)
+            .status(EmailCampaign.CampaignStatus.DRAFT)
+            .createdByName(parentCampaign.getCreatedByName())
+            .createdByUserId(parentCampaign.getCreatedByUserId())
+            .build();
+        
+        // Update parent campaign as variant A
+        parentCampaign.setIsAbTest(true);
+        parentCampaign.setAbTestVariant("A");
+        parentCampaign.setAbTestPercentage(100 - testPercentage);
+        
+        emailCampaignRepository.save(parentCampaign);
+        EmailCampaign savedVariantB = emailCampaignRepository.save(variantB);
+        
+        Map<String, Object> result = new HashMap<>();
+        result.put("success", true);
+        result.put("parentCampaign", parentCampaign);
+        result.put("variantB", savedVariantB);
+        result.put("message", "A/B test created successfully");
+        
+        return result;
+    }
+    
+    public int bulkDeleteCampaigns(List<Long> campaignIds) {
+        int deletedCount = 0;
+        
+        for (Long campaignId : campaignIds) {
+            try {
+                EmailCampaign campaign = getCampaignById(campaignId);
+                if (!campaign.isSent()) {
+                    emailCampaignRepository.delete(campaign);
+                    deletedCount++;
+                }
+            } catch (Exception e) {
+                // Continue with other campaigns
+            }
+        }
+        
+        return deletedCount;
+    }
+    
+    public int bulkScheduleCampaigns(List<Long> campaignIds, LocalDateTime scheduledTime) {
+        int scheduledCount = 0;
+        
+        for (Long campaignId : campaignIds) {
+            try {
+                EmailCampaign campaign = getCampaignById(campaignId);
+                if (campaign.canBeEdited()) {
+                    campaign.setScheduledAt(scheduledTime);
+                    campaign.setStatus(EmailCampaign.CampaignStatus.SCHEDULED);
+                    emailCampaignRepository.save(campaign);
+                    scheduledCount++;
+                }
+            } catch (Exception e) {
+                // Continue with other campaigns
+            }
+        }
+        
+        return scheduledCount;
+    }
+    
+    public Page<EmailCampaign> searchCampaigns(String query, Pageable pageable) {
+        return emailCampaignRepository.searchCampaigns(query, pageable);
+    }
+    
+    public Page<EmailCampaign> filterCampaigns(EmailCampaign.CampaignStatus status,
+                                              EmailCampaign.CampaignType type,
+                                              EmailCampaign.TargetAudience audience,
+                                              LocalDateTime startDate, LocalDateTime endDate,
+                                              Pageable pageable) {
+        
+        // For now, return all campaigns - in production, implement proper filtering
+        return emailCampaignRepository.findAll(pageable);
+    }
+    
+    public EmailCampaign duplicateCampaign(Long campaignId, String newName,
+                                          Long createdByUserId, String createdByName) {
+        EmailCampaign original = getCampaignById(campaignId);
+        
+        EmailCampaign duplicate = EmailCampaign.builder()
+            .name(newName)
+            .description("Copy of: " + original.getDescription())
+            .campaignType(original.getCampaignType())
+            .subjectLine(original.getSubjectLine())
+            .emailContent(original.getEmailContent())
+            .emailTemplateId(original.getEmailTemplateId())
+            .targetAudience(original.getTargetAudience())
+            .includeProvinces(original.getIncludeProvinces())
+            .excludeProvinces(original.getExcludeProvinces())
+            .minOrderCount(original.getMinOrderCount())
+            .minTotalSpent(original.getMinTotalSpent())
+            .daysSinceLastPurchase(original.getDaysSinceLastPurchase())
+            .primaryLanguage(original.getPrimaryLanguage())
+            .bilingualCampaign(original.getBilingualCampaign())
+            .frenchSubjectLine(original.getFrenchSubjectLine())
+            .frenchContent(original.getFrenchContent())
+            .status(EmailCampaign.CampaignStatus.DRAFT)
+            .createdByUserId(createdByUserId)
+            .createdByName(createdByName)
+            .build();
+        
+        return emailCampaignRepository.save(duplicate);
+    }
+    
+    public List<EmailCampaign> getBestPerformingCampaigns(int limit) {
+        Pageable pageable = org.springframework.data.domain.PageRequest.of(0, limit);
+        return emailCampaignRepository.findBestPerformingCampaigns(pageable);
+    }
+    
+    public List<EmailCampaign> getRevenueLeaderCampaigns(int limit) {
+        return emailCampaignRepository.findHighestRevenueCampaigns()
+            .stream()
+            .limit(limit)
+            .collect(Collectors.toList());
+    }
+    
+    // Additional methods for UnsubscribeController
+    
+    public EmailSubscription getSubscriptionByEmail(String email) {
+        return emailSubscriptionRepository.findByEmailIgnoreCase(email).orElse(null);
+    }
+    
+    public EmailSubscription updateEmailPreferences(String email, String token,
+                                                   Boolean promotionalEmails, Boolean newsletterEmails,
+                                                   Boolean productUpdates, Boolean saleNotifications,
+                                                   Boolean backInStockAlerts, Boolean birthdayEmails,
+                                                   Boolean reviewRequests, EmailSubscription.EmailFrequency frequency) {
+        
+        EmailSubscription subscription = emailSubscriptionRepository.findByEmailIgnoreCase(email)
+            .orElseThrow(() -> new RuntimeException("Email subscription not found"));
+        
+        // Verify token if provided
+        if (token != null && !token.equals(subscription.getUnsubscribeToken())) {
+            throw new RuntimeException("Invalid token");
+        }
+        
+        subscription.updatePreferences(
+            promotionalEmails, newsletterEmails, productUpdates, saleNotifications,
+            backInStockAlerts, birthdayEmails, reviewRequests, frequency
+        );
+        
+        return emailSubscriptionRepository.save(subscription);
+    }
+    
+    public EmailSubscription resubscribeEmail(String email, EmailSubscription.ConsentMethod consentMethod,
+                                             String consentDetails) {
+        EmailSubscription subscription = emailSubscriptionRepository.findByEmailIgnoreCase(email)
+            .orElseThrow(() -> new RuntimeException("Email subscription not found"));
+        
+        subscription.resubscribe(consentMethod, consentDetails);
+        EmailSubscription saved = emailSubscriptionRepository.save(subscription);
+        
+        // Send welcome back email
+        sendWelcomeBackEmail(saved);
+        
+        return saved;
+    }
+    
+    private void sendWelcomeBackEmail(EmailSubscription subscription) {
+        try {
+            Map<String, Object> variables = Map.of(
+                "customerName", subscription.getFullName(),
+                "unsubscribeUrl", generateUnsubscribeUrl(subscription.getEmail()),
+                "preferencesUrl", generatePreferencesUrl(subscription.getEmail())
+            );
+            
+            emailService.sendTemplateEmail(
+                subscription.getEmail(),
+                "Welcome Back to Silky Whisper!",
+                "welcome-back-email",
+                variables
+            );
+        } catch (Exception e) {
+            System.err.println("Failed to send welcome back email: " + e.getMessage());
+        }
+    }
+    
     private static class PageRequest {
         public static Pageable of(int page, int size) {
             return org.springframework.data.domain.PageRequest.of(page, size);

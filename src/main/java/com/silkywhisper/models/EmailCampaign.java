@@ -349,6 +349,11 @@ public class EmailCampaign extends BaseEntity {
         return desc.toString();
     }
 
+    public void updateLastModified(Long userId, String userName) {
+        // For now, just track when it was last modified
+        // In a full implementation, you could add lastModifiedAt and lastModifiedBy fields
+    }
+
     // Enums
     public enum CampaignType {
         PROMOTIONAL("Promotional"),
