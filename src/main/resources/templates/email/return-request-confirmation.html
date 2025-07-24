@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Return Request Confirmation - Silky Whisper Shop</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f9f9f9;
+        }
+        .container {
+            background-color: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            border-bottom: 2px solid #e8f4f8;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+        .logo {
+            font-size: 28px;
+            font-weight: bold;
+            color: #2c5282;
+            margin-bottom: 10px;
+        }
+        .return-badge {
+            background: linear-gradient(135deg, #ed8936 0%, #dd6b20 100%);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 25px;
+            display: inline-block;
+            font-weight: bold;
+            margin: 20px 0;
+            font-size: 18px;
+        }
+        .rma-info {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            margin: 25px 0;
+        }
+        .rma-number {
+            font-size: 24px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            margin: 10px 0;
+        }
+        .section {
+            margin: 25px 0;
+            padding: 20px;
+            background-color: #f8fafc;
+            border-radius: 8px;
+            border-left: 4px solid #ed8936;
+        }
+        .section h3 {
+            margin-top: 0;
+            color: #2d3748;
+            font-size: 18px;
+        }
+        .return-timeline {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 25px 0;
+            position: relative;
+        }
+        .timeline-step {
+            text-align: center;
+            flex: 1;
+            position: relative;
+        }
+        .timeline-step::after {
+            content: '';
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            width: 100%;
+            height: 2px;
+            background-color: #e2e8f0;
+            z-index: 1;
+        }
+        .timeline-step:last-child::after {
+            display: none;
+        }
+        .step-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: #ed8936;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 10px;
+            font-weight: bold;
+            position: relative;
+            z-index: 2;
+        }
+        .step-icon.pending {
+            background-color: #e2e8f0;
+            color: #a0aec0;
+        }
+        .step-text {
+            font-size: 12px;
+            color: #4a5568;
+        }
+        .info-box {
+            background-color: #e6fffa;
+            border: 1px solid #38b2ac;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 20px 0;
+            color: #234e52;
+        }
+        .warning-box {
+            background-color: #fef5e7;
+            border: 1px solid #ed8936;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 20px 0;
+            color: #744210;
+        }
+        .button {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            text-decoration: none;
+            border-radius: 25px;
+            font-weight: bold;
+            margin: 15px 10px 15px 0;
+            transition: transform 0.2s;
+        }
+        .button:hover {
+            transform: translateY(-2px);
+        }
+        .checklist {
+            background-color: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .checklist li {
+            margin: 8px 0;
+            padding-left: 25px;
+            position: relative;
+        }
+        .checklist li::before {
+            content: "☐";
+            position: absolute;
+            left: 0;
+            font-size: 16px;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #e2e8f0;
+            color: #718096;
+            font-size: 14px;
+        }
+        @media only screen and (max-width: 600px) {
+            body {
+                padding: 10px;
+            }
+            .container {
+                padding: 20px;
+            }
+            .return-timeline {
+                flex-direction: column;
+                gap: 15px;
+            }
+            .timeline-step::after {
+                display: none;
+            }
+            .rma-number {
+                font-size: 18px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="logo">🌸 Silky Whisper Shop</div>
+            <div class="return-badge">
+                🔄 Return Request Received
+            </div>
+            <p>We've received your return request</p>
+        </div>
+
+        <!-- RMA Information -->
+        <div class="rma-info">
+            <h3 style="margin-top: 0; color: white;">📋 Your RMA Information</h3>
+            <div class="rma-number">RMA #<span th:text="${rmaNumber}">RMA240724001</span></div>
+            <p style="margin-bottom: 0;">Original Order: <strong th:text="${orderNumber}">SW20240724001</strong></p>
+        </div>
+
+        <!-- Important Information -->
+        <div class="info-box">
+            <strong>📌 Important:</strong> Save this RMA number! You'll need it to track your return and for any questions about your refund.
+        </div>
+
+        <!-- Return Details -->
+        <div class="section">
+            <h3>📋 Return Request Details</h3>
+            <p><strong>Submitted:</strong> <span th:text="${#temporals.format(submissionDate, 'MMMM dd, yyyy')}">July 24, 2024</span></p>
+            <p><strong>Customer:</strong> <span th:text="${customerName}">Customer Name</span></p>
+            <p><strong>Return Reason:</strong> <span th:text="${returnReason}">Item not as described</span></p>
+            <p><strong>Return Deadline:</strong> <span th:text="${#temporals.format(returnDeadline, 'MMMM dd, yyyy')}">August 7, 2024</span></p>
+            <p th:if="${returnDescription}"><strong>Description:</strong> <span th:text="${returnDescription}">Additional details about the return</span></p>
+        </div>
+
+        <!-- Return Process Timeline -->
+        <div class="section">
+            <h3>📅 What Happens Next</h3>
+            <div class="return-timeline">
+                <div class="timeline-step">
+                    <div class="step-icon">✓</div>
+                    <div class="step-text">Request<br>Submitted</div>
+                </div>
+                <div class="timeline-step">
+                    <div class="step-icon pending">👥</div>
+                    <div class="step-text">Under<br>Review</div>
+                </div>
+                <div class="timeline-step">
+                    <div class="step-icon pending">📧</div>
+                    <div class="step-text">Approval/<br>Instructions</div>
+                </div>
+                <div class="timeline-step">
+                    <div class="step-icon pending">📦</div>
+                    <div class="step-text">Ship<br>Return</div>
+                </div>
+                <div class="timeline-step">
+                    <div class="step-icon pending">💰</div>
+                    <div class="step-text">Refund<br>Processed</div>
+                </div>
+            </div>
+            <p><strong>Estimated Review Time:</strong> 2-3 business days</p>
+            <p><strong>Total Process Time:</strong> 7-14 business days from approval</p>
+        </div>
+
+        <!-- Return Requirements (for adult products) -->
+        <div th:if="${requiresHygieneCompliance}" class="warning-box">
+            <strong>🔒 Adult Product Return Requirements</strong><br>
+            Due to health and safety regulations, adult products must be:
+            <ul style="margin: 10px 0;">
+                <li>Unopened and in original packaging</li>
+                <li>Hygiene seal intact and unbroken</li>
+                <li>No intimate contact with the product</li>
+            </ul>
+            Items that don't meet these requirements cannot be accepted for return.
+        </div>
+
+        <!-- Packaging Instructions -->
+        <div class="section">
+            <h3>📦 Packaging Instructions</h3>
+            <p>When you receive return approval and shipping instructions:</p>
+            <div class="checklist">
+                <ul style="list-style: none; padding-left: 0;">
+                    <li>Use original packaging when possible</li>
+                    <li>Include all original accessories and documentation</li>
+                    <li>Remove or cover any old shipping labels</li>
+                    <li>Pack securely to prevent damage during transit</li>
+                    <li>Include your RMA number inside the package</li>
+                    <li>Use the provided return shipping label</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Refund Information -->
+        <div class="section">
+            <h3>💰 Refund Information</h3>
+            <p><strong>Refund Method:</strong> Original payment method</p>
+            <p><strong>Processing Time:</strong> 2-3 business days after we receive your return</p>
+            <p><strong>Refund Timeline:</strong> 5-10 business days to appear on your statement</p>
+            
+            <div th:if="${mayIncludeRestockingFee}" class="warning-box">
+                <strong>📋 Restocking Fee Notice</strong><br>
+                A 15% restocking fee may apply to customer convenience returns. 
+                No fee applies for defective, damaged, or incorrect items.
+            </div>
+        </div>
+
+        <!-- Track Your Return -->
+        <div style="text-align: center; margin: 30px 0;">
+            <a th:href="'/api/returns/track/' + ${rmaNumber} + '?email=' + ${customerEmail}" class="button">Track Return Status</a>
+            <a href="https://silkywhisper.ca/account/returns" class="button">My Returns</a>
+        </div>
+
+        <!-- Canadian Consumer Rights -->
+        <div class="section">
+            <h3>🇨🇦 Your Canadian Consumer Rights</h3>
+            <p>Under the Consumer Protection Act, you have the right to return items purchased online within 14 days of delivery.</p>
+            <ul>
+                <li><strong>Distance Sales Protection:</strong> 14-day cooling-off period</li>
+                <li><strong>Defective Items:</strong> Full refund including shipping costs</li>
+                <li><strong>Privacy Protection:</strong> Your information is protected under PIPEDA</li>
+                <li><strong>Dispute Resolution:</strong> Contact your provincial consumer protection office if needed</li>
+            </ul>
+        </div>
+
+        <!-- Contact Information -->
+        <div class="section">
+            <h3>💬 Questions About Your Return?</h3>
+            <p>Our customer service team is here to help!</p>
+            <p>📧 <a href="mailto:returns@silkywhisper.ca">returns@silkywhisper.ca</a></p>
+            <p>📞 1-800-WHISPER (1-800-944-7737)</p>
+            <p>🕐 Hours: Monday-Friday 9AM-5PM EST</p>
+            <p><strong>Reference your RMA number:</strong> <span th:text="${rmaNumber}">RMA240724001</span></p>
+        </div>
+
+        <!-- Important Reminders -->
+        <div class="warning-box">
+            <strong>⏰ Important Reminders:</strong>
+            <ul style="margin: 10px 0;">
+                <li>Your return deadline is <strong th:text="${#temporals.format(returnDeadline, 'MMMM dd, yyyy')}">August 7, 2024</strong></li>
+                <li>Wait for approval before shipping your return</li>
+                <li>Use only the shipping label we provide</li>
+                <li>Keep your tracking number for your records</li>
+            </ul>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p>Thank you for choosing Silky Whisper Shop!</p>
+            <p>🌸 Your satisfaction is our priority 🌸</p>
+            <p style="font-size: 12px; margin-top: 15px;">
+                This email was sent to <span th:text="${customerEmail}">customer@example.com</span><br>
+                Track your return anytime at <a href="https://silkywhisper.ca/account/returns" style="color: #667eea;">silkywhisper.ca/account/returns</a>
+            </p>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Your Order Has Shipped - Silky Whisper Shop</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f9f9f9;
+        }
+        .container {
+            background-color: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            border-bottom: 2px solid #e8f4f8;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+        .logo {
+            font-size: 28px;
+            font-weight: bold;
+            color: #2c5282;
+            margin-bottom: 10px;
+        }
+        .shipping-badge {
+            background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 25px;
+            display: inline-block;
+            font-weight: bold;
+            margin: 20px 0;
+            font-size: 18px;
+        }
+        .tracking-info {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            margin: 25px 0;
+        }
+        .tracking-number {
+            font-size: 24px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            margin: 10px 0;
+        }
+        .section {
+            margin: 25px 0;
+            padding: 20px;
+            background-color: #f8fafc;
+            border-radius: 8px;
+            border-left: 4px solid #48bb78;
+        }
+        .section h3 {
+            margin-top: 0;
+            color: #2d3748;
+            font-size: 18px;
+        }
+        .order-items {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 15px 0;
+        }
+        .order-items th,
+        .order-items td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .order-items th {
+            background-color: #edf2f7;
+            font-weight: 600;
+            color: #4a5568;
+        }
+        .item-image {
+            width: 50px;
+            height: 50px;
+            border-radius: 6px;
+            object-fit: cover;
+        }
+        .shipping-timeline {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 25px 0;
+            position: relative;
+        }
+        .timeline-step {
+            text-align: center;
+            flex: 1;
+            position: relative;
+        }
+        .timeline-step::after {
+            content: '';
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            width: 100%;
+            height: 2px;
+            background-color: #e2e8f0;
+            z-index: 1;
+        }
+        .timeline-step:last-child::after {
+            display: none;
+        }
+        .step-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: #48bb78;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 10px;
+            font-weight: bold;
+            position: relative;
+            z-index: 2;
+        }
+        .step-icon.pending {
+            background-color: #e2e8f0;
+            color: #a0aec0;
+        }
+        .step-text {
+            font-size: 12px;
+            color: #4a5568;
+        }
+        .button {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            text-decoration: none;
+            border-radius: 25px;
+            font-weight: bold;
+            margin: 15px 10px 15px 0;
+            transition: transform 0.2s;
+        }
+        .button:hover {
+            transform: translateY(-2px);
+        }
+        .address-box {
+            background-color: white;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid #e2e8f0;
+        }
+        .age-verification {
+            background-color: #fed7d7;
+            border: 1px solid #fc8181;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 20px 0;
+            color: #742a2a;
+        }
+        .discreet-notice {
+            background-color: #e6fffa;
+            border: 1px solid #38b2ac;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 20px 0;
+            color: #234e52;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #e2e8f0;
+            color: #718096;
+            font-size: 14px;
+        }
+        @media only screen and (max-width: 600px) {
+            body {
+                padding: 10px;
+            }
+            .container {
+                padding: 20px;
+            }
+            .shipping-timeline {
+                flex-direction: column;
+                gap: 15px;
+            }
+            .timeline-step::after {
+                display: none;
+            }
+            .tracking-number {
+                font-size: 18px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="logo">🌸 Silky Whisper Shop</div>
+            <div class="shipping-badge">
+                📦 Your Order Has Shipped!
+            </div>
+            <p>Order #<span th:text="${orderNumber}">SW20240724001</span></p>
+        </div>
+
+        <!-- Tracking Information -->
+        <div class="tracking-info">
+            <h3 style="margin-top: 0; color: white;">📍 Track Your Package</h3>
+            <div class="tracking-number" th:text="${trackingNumber}">1Z999AA1234567890</div>
+            <p style="margin-bottom: 0;">Carrier: <strong th:text="${shippingCarrier}">Canada Post</strong></p>
+        </div>
+
+        <!-- Age Verification Notice (if applicable) -->
+        <div th:if="${requiresAgeVerification}" class="age-verification">
+            <strong>📋 Adult Signature Required</strong><br>
+            This package contains age-restricted items and requires adult signature (19+) upon delivery.
+            Please ensure someone 19 or older is available to receive your package.
+        </div>
+
+        <!-- Discreet Packaging Reminder -->
+        <div class="discreet-notice">
+            <strong>🔒 Discreet Packaging</strong><br>
+            Your package is shipped in plain, unmarked packaging with no indication of contents.
+            Only you and the delivery person will know it's from us.
+        </div>
+
+        <!-- Shipping Timeline -->
+        <div class="section">
+            <h3>📅 Delivery Timeline</h3>
+            <div class="shipping-timeline">
+                <div class="timeline-step">
+                    <div class="step-icon">✓</div>
+                    <div class="step-text">Order<br>Confirmed</div>
+                </div>
+                <div class="timeline-step">
+                    <div class="step-icon">✓</div>
+                    <div class="step-text">Package<br>Shipped</div>
+                </div>
+                <div class="timeline-step">
+                    <div class="step-icon pending">📦</div>
+                    <div class="step-text">In<br>Transit</div>
+                </div>
+                <div class="timeline-step">
+                    <div class="step-icon pending">🏠</div>
+                    <div class="step-text">Delivered</div>
+                </div>
+            </div>
+            <p><strong>Estimated Delivery:</strong> <span th:text="${#temporals.format(estimatedDelivery, 'EEEE, MMMM dd, yyyy')}">Friday, July 30, 2024</span></p>
+            <p><strong>Shipped On:</strong> <span th:text="${#temporals.format(shippedDate, 'MMMM dd, yyyy')}">July 26, 2024</span></p>
+        </div>
+
+        <!-- Shipping Address -->
+        <div class="section">
+            <h3>📍 Shipping To</h3>
+            <div class="address-box">
+                <strong th:text="${customerName}">John Doe</strong><br>
+                <span th:text="${shippingAddress.address}">123 Main Street</span><br>
+                <span th:text="${shippingAddress.city + ', ' + shippingAddress.province + ' ' + shippingAddress.postalCode}">Toronto, ON M5V 3A1</span><br>
+                <span th:text="${shippingAddress.country}">Canada</span>
+                <br><br>
+                <span th:if="${shippingAddress.phone}">📞 <span th:text="${shippingAddress.phone}">(416) 555-0123</span></span>
+            </div>
+        </div>
+
+        <!-- Items Shipped -->
+        <div class="section">
+            <h3>📦 Items in This Shipment</h3>
+            <table class="order-items">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th>Qty</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="item : ${orderItems}">
+                        <td>
+                            <img th:if="${item.productImageUrl}" 
+                                 th:src="${item.productImageUrl}" 
+                                 th:alt="${item.productImageAltText}"
+                                 class="item-image" style="float: left; margin-right: 10px;">
+                            <div>
+                                <strong th:text="${item.productName}">Product Name</strong><br>
+                                <small th:if="${item.variantName}" th:text="${item.variantName}">Variant</small><br>
+                                <small th:if="${item.productSku}" style="color: #718096;">SKU: <span th:text="${item.productSku}">SKU123</span></small>
+                            </div>
+                        </td>
+                        <td th:text="${item.quantity}">1</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Action Buttons -->
+        <div style="text-align: center; margin: 30px 0;">
+            <a th:href="'https://www.canadapost.ca/trackweb/en#/details/' + ${trackingNumber}" 
+               th:if="${shippingCarrier == 'Canada Post'}" class="button">Track Package</a>
+            <a th:href="'https://www.purolator.com/en/shipping/tracker?pins=' + ${trackingNumber}" 
+               th:if="${shippingCarrier == 'Purolator'}" class="button">Track Package</a>
+            <a th:href="'https://www.fedex.com/fedextrack/?trknbr=' + ${trackingNumber}" 
+               th:if="${shippingCarrier == 'FedEx'}" class="button">Track Package</a>
+            <a href="https://silkywhisper.ca/account/orders" class="button">View Order</a>
+        </div>
+
+        <!-- Delivery Instructions -->
+        <div class="section">
+            <h3>📋 Delivery Information</h3>
+            <ul>
+                <li><strong>Signature Required:</strong> <span th:text="${requiresAgeVerification ? 'Yes (Adult 19+)' : 'No'}">No</span></li>
+                <li><strong>Safe Drop:</strong> Available if no signature required</li>
+                <li><strong>Delivery Hours:</strong> Typically 9 AM - 5 PM, Monday-Friday</li>
+                <li><strong>Weekend Delivery:</strong> May be available depending on location</li>
+            </ul>
+            <p><em>The carrier will make 3 delivery attempts. After that, the package will be held at the nearest depot for pickup.</em></p>
+        </div>
+
+        <!-- What to Expect -->
+        <div class="section">
+            <h3>📬 What to Expect</h3>
+            <p><strong>Package Appearance:</strong> Plain brown/white box or padded envelope with no branding</p>
+            <p><strong>Sender Information:</strong> "SW Shop" (no company name visible)</p>
+            <p><strong>If You're Not Home:</strong> 
+               <span th:if="${requiresAgeVerification}">
+                   Package will NOT be left unattended due to age verification requirements. A delivery notice will be left.
+               </span>
+               <span th:unless="${requiresAgeVerification}">
+                   Package may be left in a safe location or delivery notice left for pickup.
+               </span>
+            </p>
+        </div>
+
+        <!-- Return Policy Reminder -->
+        <div class="section">
+            <h3>🔄 Return Policy Reminder</h3>
+            <p>Your 14-day return period starts when you receive your package. 
+               Adult products must remain unopened and in original packaging.</p>
+            <p><a href="https://silkywhisper.ca/return-policy" style="color: #667eea;">View return policy</a> | 
+               <a href="https://silkywhisper.ca/account/returns" style="color: #667eea;">Start a return</a></p>
+        </div>
+
+        <!-- Customer Service -->
+        <div class="section">
+            <h3>💬 Questions About Your Shipment?</h3>
+            <p>Our customer service team is here to help with any delivery questions!</p>
+            <p>📧 <a href="mailto:shipping@silkywhisper.ca">shipping@silkywhisper.ca</a></p>
+            <p>📞 1-800-WHISPER (1-800-944-7737)</p>
+            <p>🕐 Hours: Monday-Friday 9AM-5PM EST</p>
+            <p>💬 <a href="https://silkywhisper.ca/chat" style="color: #667eea;">Live Chat Available</a></p>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p>Thank you for choosing Silky Whisper Shop!</p>
+            <p>🌸 Your pleasure, our passion 🌸</p>
+            <p style="font-size: 12px; margin-top: 15px;">
+                This email was sent to <span th:text="${customerEmail}">customer@example.com</span><br>
+                Track your order anytime at <a href="https://silkywhisper.ca/account" style="color: #667eea;">silkywhisper.ca/account</a>
+            </p>
+        </div>
+    </div>
+</body>
+</html>

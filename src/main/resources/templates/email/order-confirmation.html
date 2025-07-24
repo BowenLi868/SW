@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Confirmation - Silky Whisper Shop</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f9f9f9;
+        }
+        .container {
+            background-color: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            border-bottom: 2px solid #e8f4f8;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+        .logo {
+            font-size: 28px;
+            font-weight: bold;
+            color: #2c5282;
+            margin-bottom: 10px;
+        }
+        .order-number {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 25px;
+            display: inline-block;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+        .section {
+            margin: 25px 0;
+            padding: 20px;
+            background-color: #f8fafc;
+            border-radius: 8px;
+            border-left: 4px solid #4299e1;
+        }
+        .section h3 {
+            margin-top: 0;
+            color: #2d3748;
+            font-size: 18px;
+        }
+        .order-items {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 15px 0;
+        }
+        .order-items th,
+        .order-items td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .order-items th {
+            background-color: #edf2f7;
+            font-weight: 600;
+            color: #4a5568;
+        }
+        .item-image {
+            width: 60px;
+            height: 60px;
+            border-radius: 6px;
+            object-fit: cover;
+        }
+        .price {
+            font-weight: bold;
+            color: #2d3748;
+        }
+        .total-row {
+            background-color: #f0fff4;
+            font-weight: bold;
+        }
+        .shipping-info,
+        .billing-info {
+            display: inline-block;
+            width: 48%;
+            vertical-align: top;
+            margin: 1%;
+        }
+        .address-box {
+            background-color: white;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid #e2e8f0;
+        }
+        .button {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            text-decoration: none;
+            border-radius: 25px;
+            font-weight: bold;
+            margin: 15px 10px 15px 0;
+            transition: transform 0.2s;
+        }
+        .button:hover {
+            transform: translateY(-2px);
+        }
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #e2e8f0;
+            color: #718096;
+            font-size: 14px;
+        }
+        .age-verification {
+            background-color: #fed7d7;
+            border: 1px solid #fc8181;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 20px 0;
+            color: #742a2a;
+        }
+        .discreet-notice {
+            background-color: #e6fffa;
+            border: 1px solid #38b2ac;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 20px 0;
+            color: #234e52;
+        }
+        .canadian-compliance {
+            font-size: 12px;
+            color: #718096;
+            margin-top: 20px;
+            padding: 10px;
+            background-color: #f7fafc;
+            border-radius: 4px;
+        }
+        @media only screen and (max-width: 600px) {
+            body {
+                padding: 10px;
+            }
+            .container {
+                padding: 20px;
+            }
+            .shipping-info,
+            .billing-info {
+                width: 100%;
+                display: block;
+                margin: 10px 0;
+            }
+            .order-items {
+                font-size: 14px;
+            }
+            .item-image {
+                width: 40px;
+                height: 40px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="logo">🌸 Silky Whisper Shop</div>
+            <p>Thank you for your order!</p>
+            <div class="order-number">
+                Order #<span th:text="${orderNumber}">SW20240724001</span>
+            </div>
+        </div>
+
+        <!-- Age Verification Notice (if applicable) -->
+        <div th:if="${requiresAgeVerification}" class="age-verification">
+            <strong>📋 Age Verification Required</strong><br>
+            This order contains age-restricted items. Adult signature (19+) required for delivery.
+            Please ensure someone 19 or older is available to receive your package.
+        </div>
+
+        <!-- Discreet Packaging Notice -->
+        <div class="discreet-notice">
+            <strong>🔒 Discreet Packaging</strong><br>
+            Your order will be shipped in plain, unmarked packaging with no indication of contents.
+            Billing appears as "SW Shop" for your privacy.
+        </div>
+
+        <!-- Order Summary -->
+        <div class="section">
+            <h3>📦 Order Summary</h3>
+            <p><strong>Order Date:</strong> <span th:text="${#temporals.format(orderDate, 'MMMM dd, yyyy')}">July 24, 2024</span></p>
+            <p><strong>Customer:</strong> <span th:text="${customerName}">Customer Name</span></p>
+            <p th:if="${estimatedDelivery}"><strong>Estimated Delivery:</strong> <span th:text="${#temporals.format(estimatedDelivery, 'MMMM dd, yyyy')}">July 30, 2024</span></p>
+        </div>
+
+        <!-- Order Items -->
+        <div class="section">
+            <h3>🛍️ Items Ordered</h3>
+            <table class="order-items">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th>Qty</th>
+                        <th>Price</th>
+                        <th>Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="item : ${orderItems}">
+                        <td>
+                            <img th:if="${item.productImageUrl}" 
+                                 th:src="${item.productImageUrl}" 
+                                 th:alt="${item.productImageAltText}"
+                                 class="item-image" style="float: left; margin-right: 10px;">
+                            <div>
+                                <strong th:text="${item.productName}">Product Name</strong><br>
+                                <small th:if="${item.variantName}" th:text="${item.variantName}">Variant</small>
+                                <small th:if="${item.productSku}" style="color: #718096;">SKU: <span th:text="${item.productSku}">SKU123</span></small>
+                            </div>
+                        </td>
+                        <td th:text="${item.quantity}">1</td>
+                        <td class="price">$<span th:text="${#numbers.formatDecimal(item.unitPrice, 1, 2)}">29.99</span></td>
+                        <td class="price">$<span th:text="${#numbers.formatDecimal(item.lineTotal, 1, 2)}">29.99</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Order Totals -->
+        <div class="section">
+            <h3>💰 Order Totals</h3>
+            <table class="order-items">
+                <tr>
+                    <td colspan="3"><strong>Subtotal:</strong></td>
+                    <td class="price">$<span th:text="${#numbers.formatDecimal(order.subtotal, 1, 2)}">89.97</span></td>
+                </tr>
+                <tr th:if="${order.discountAmount and order.discountAmount > 0}">
+                    <td colspan="3"><strong>Discount:</strong></td>
+                    <td class="price">-$<span th:text="${#numbers.formatDecimal(order.discountAmount, 1, 2)}">10.00</span></td>
+                </tr>
+                <tr th:if="${order.shippingAmount and order.shippingAmount > 0}">
+                    <td colspan="3"><strong>Shipping:</strong></td>
+                    <td class="price">$<span th:text="${#numbers.formatDecimal(order.shippingAmount, 1, 2)}">9.99</span></td>
+                </tr>
+                <!-- Canadian Tax Breakdown -->
+                <tr th:if="${order.gstAmount and order.gstAmount > 0}">
+                    <td colspan="3"><strong>GST (5%):</strong></td>
+                    <td class="price">$<span th:text="${#numbers.formatDecimal(order.gstAmount, 1, 2)}">4.50</span></td>
+                </tr>
+                <tr th:if="${order.pstAmount and order.pstAmount > 0}">
+                    <td colspan="3"><strong>PST (<span th:text="${order.taxJurisdiction}">ON</span>):</strong></td>
+                    <td class="price">$<span th:text="${#numbers.formatDecimal(order.pstAmount, 1, 2)}">7.20</span></td>
+                </tr>
+                <tr th:if="${order.hstAmount and order.hstAmount > 0}">
+                    <td colspan="3"><strong>HST (13%):</strong></td>
+                    <td class="price">$<span th:text="${#numbers.formatDecimal(order.hstAmount, 1, 2)}">11.70</span></td>
+                </tr>
+                <tr th:if="${order.qstAmount and order.qstAmount > 0}">
+                    <td colspan="3"><strong>QST (9.975%):</strong></td>
+                    <td class="price">$<span th:text="${#numbers.formatDecimal(order.qstAmount, 1, 2)}">8.98</span></td>
+                </tr>
+                <tr class="total-row">
+                    <td colspan="3"><strong>Total:</strong></td>
+                    <td class="price">$<span th:text="${#numbers.formatDecimal(orderTotal, 1, 2)}">111.66</span></td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- Shipping and Billing Addresses -->
+        <div class="section">
+            <h3>📍 Delivery Information</h3>
+            <div class="shipping-info">
+                <h4>Shipping Address</h4>
+                <div class="address-box">
+                    <span th:text="${shippingAddress.name}">John Doe</span><br>
+                    <span th:text="${shippingAddress.address}">123 Main Street</span><br>
+                    <span th:text="${shippingAddress.city + ', ' + shippingAddress.province + ' ' + shippingAddress.postalCode}">Toronto, ON M5V 3A1</span><br>
+                    <span th:text="${shippingAddress.country}">Canada</span>
+                </div>
+            </div>
+            <div class="billing-info">
+                <h4>Billing Address</h4>
+                <div class="address-box">
+                    <span th:text="${billingAddress.name}">John Doe</span><br>
+                    <span th:text="${billingAddress.address}">123 Main Street</span><br>
+                    <span th:text="${billingAddress.city + ', ' + billingAddress.province + ' ' + billingAddress.postalCode}">Toronto, ON M5V 3A1</span><br>
+                    <span th:text="${billingAddress.country}">Canada</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Payment Information -->
+        <div class="section">
+            <h3>💳 Payment Information</h3>
+            <p><strong>Payment Method:</strong> <span th:text="${order.paymentMethod}">Credit Card</span></p>
+            <p><strong>Transaction ID:</strong> <span th:text="${order.paymentTransactionId}">txn_123456789</span></p>
+            <p><strong>Payment Status:</strong> <span style="color: #38a169; font-weight: bold;">✅ Paid</span></p>
+        </div>
+
+        <!-- Action Buttons -->
+        <div style="text-align: center; margin: 30px 0;">
+            <a href="https://silkywhisper.ca/account/orders" class="button">View Order Status</a>
+            <a href="https://silkywhisper.ca/account" class="button">My Account</a>
+        </div>
+
+        <!-- Return Policy Notice -->
+        <div class="section">
+            <h3>🔄 Return Policy</h3>
+            <p>You have <strong>14 days</strong> from delivery to return items in original condition. 
+               Adult products must be unopened and in original packaging due to hygiene requirements.</p>
+            <p><a href="https://silkywhisper.ca/return-policy" style="color: #667eea;">View full return policy</a></p>
+        </div>
+
+        <!-- Customer Service -->
+        <div class="section">
+            <h3>💬 Need Help?</h3>
+            <p>Our customer service team is here to help!</p>
+            <p>📧 <a href="mailto:support@silkywhisper.ca">support@silkywhisper.ca</a></p>
+            <p>📞 1-800-WHISPER (1-800-944-7737)</p>
+            <p>🕐 Hours: Monday-Friday 9AM-5PM EST</p>
+        </div>
+
+        <!-- Canadian Compliance Footer -->
+        <div class="canadian-compliance">
+            <strong>Canadian Consumer Rights:</strong><br>
+            This is a distance sale. You have the right to cancel within 14 days of delivery under the Consumer Protection Act.
+            Your personal information is protected under PIPEDA. Adult items require age verification (19+).
+            <br><br>
+            <strong>Business Information:</strong><br>
+            Silky Whisper Shop Inc. | Business Number: 123456789RT0001<br>
+            123 Business Street, Mississauga, ON L5B 3A1<br>
+            Licensed adult retailer in Ontario, Canada
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p>Thank you for choosing Silky Whisper Shop!</p>
+            <p>🌸 Your pleasure, our passion 🌸</p>
+            <p style="font-size: 12px; margin-top: 15px;">
+                This email was sent to <span th:text="${customerEmail}">customer@example.com</span><br>
+                If you no longer wish to receive these emails, you can 
+                <a href="https://silkywhisper.ca/unsubscribe" style="color: #667eea;">unsubscribe here</a>
+            </p>
+        </div>
+    </div>
+</body>
+</html>

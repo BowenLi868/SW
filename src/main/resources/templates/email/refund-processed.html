@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Refund Processed - Silky Whisper Shop</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f9f9f9;
+        }
+        .container {
+            background-color: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            border-bottom: 2px solid #e8f4f8;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+        .logo {
+            font-size: 28px;
+            font-weight: bold;
+            color: #2c5282;
+            margin-bottom: 10px;
+        }
+        .success-badge {
+            background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 25px;
+            display: inline-block;
+            font-weight: bold;
+            margin: 20px 0;
+            font-size: 18px;
+        }
+        .refund-highlight {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            margin: 25px 0;
+        }
+        .refund-amount {
+            font-size: 36px;
+            font-weight: bold;
+            margin: 15px 0;
+        }
+        .transaction-id {
+            background-color: rgba(255,255,255,0.2);
+            padding: 10px 15px;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 14px;
+            margin: 10px 0;
+        }
+        .section {
+            margin: 25px 0;
+            padding: 20px;
+            background-color: #f8fafc;
+            border-radius: 8px;
+            border-left: 4px solid #48bb78;
+        }
+        .section h3 {
+            margin-top: 0;
+            color: #2d3748;
+            font-size: 18px;
+        }
+        .success-checkmark {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background-color: #48bb78;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            font-size: 30px;
+        }
+        .timeline-complete {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 25px 0;
+            position: relative;
+        }
+        .timeline-step {
+            text-align: center;
+            flex: 1;
+            position: relative;
+        }
+        .timeline-step::after {
+            content: '';
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            width: 100%;
+            height: 2px;
+            background-color: #48bb78;
+            z-index: 1;
+        }
+        .timeline-step:last-child::after {
+            display: none;
+        }
+        .step-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: #48bb78;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 10px;
+            font-weight: bold;
+            position: relative;
+            z-index: 2;
+        }
+        .step-text {
+            font-size: 12px;
+            color: #4a5568;
+        }
+        .info-box {
+            background-color: #e6fffa;
+            border: 1px solid #38b2ac;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 20px 0;
+            color: #234e52;
+        }
+        .button {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            text-decoration: none;
+            border-radius: 25px;
+            font-weight: bold;
+            margin: 15px 10px 15px 0;
+            transition: transform 0.2s;
+        }
+        .button:hover {
+            transform: translateY(-2px);
+        }
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #e2e8f0;
+            color: #718096;
+            font-size: 14px;
+        }
+        @media only screen and (max-width: 600px) {
+            body {
+                padding: 10px;
+            }
+            .container {
+                padding: 20px;
+            }
+            .timeline-complete {
+                flex-direction: column;
+                gap: 15px;
+            }
+            .timeline-step::after {
+                display: none;
+            }
+            .refund-amount {
+                font-size: 28px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="logo">🌸 Silky Whisper Shop</div>
+            <div class="success-checkmark">✓</div>
+            <div class="success-badge">
+                💰 Refund Processed Successfully!
+            </div>
+            <p>Your refund is on its way</p>
+        </div>
+
+        <!-- Refund Details Highlight -->
+        <div class="refund-highlight">
+            <h3 style="margin-top: 0; color: white;">💳 Refund Details</h3>
+            <div class="refund-amount">$<span th:text="${#numbers.formatDecimal(refundAmount, 1, 2)}">89.97</span></div>
+            <p style="font-size: 16px; margin: 5px 0;">Refunded to your original payment method</p>
+            <div class="transaction-id">
+                Transaction ID: <span th:text="${transactionId}">ref_1234567890abcdef</span>
+            </div>
+            <p style="margin-bottom: 0; font-size: 14px;">
+                Processing Date: <span th:text="${#temporals.format(refundDate, 'MMMM dd, yyyy')}">July 28, 2024</span>
+            </p>
+        </div>
+
+        <!-- Completion Timeline -->
+        <div class="section">
+            <h3>✅ Return Process Complete</h3>
+            <div class="timeline-complete">
+                <div class="timeline-step">
+                    <div class="step-icon">✓</div>
+                    <div class="step-text">Request<br>Submitted</div>
+                </div>
+                <div class="timeline-step">
+                    <div class="step-icon">✓</div>
+                    <div class="step-text">Return<br>Approved</div>
+                </div>
+                <div class="timeline-step">
+                    <div class="step-icon">✓</div>
+                    <div class="step-text">Package<br>Received</div>
+                </div>
+                <div class="timeline-step">
+                    <div class="step-icon">✓</div>
+                    <div class="step-text">Quality<br>Inspection</div>
+                </div>
+                <div class="timeline-step">
+                    <div class="step-icon">✓</div>
+                    <div class="step-text">Refund<br>Processed</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- When to Expect Refund -->
+        <div class="info-box">
+            <strong>⏰ When Will You See Your Refund?</strong><br>
+            Your refund has been processed and sent to your payment provider. 
+            It typically takes <strong>5-10 business days</strong> to appear on your statement, 
+            depending on your bank or credit card company.
+        </div>
+
+        <!-- Return Summary -->
+        <div class="section">
+            <h3>📋 Return Summary</h3>
+            <p><strong>RMA Number:</strong> <span th:text="${rmaNumber}">RMA240724001</span></p>
+            <p><strong>Original Order:</strong> <span th:text="${orderNumber}">SW20240724001</span></p>
+            <p><strong>Customer:</strong> <span th:text="${customerName}">Customer Name</span></p>
+            <p><strong>Return Reason:</strong> <span th:text="${refundReason}">Item not as described</span></p>
+            <p><strong>Package Received:</strong> <span th:text="${#temporals.format(receivedDate, 'MMMM dd, yyyy')}">July 27, 2024</span></p>
+            <p><strong>Inspection Status:</strong> ✅ Passed - Items in acceptable condition</p>
+        </div>
+
+        <!-- Refund Breakdown -->
+        <div class="section">
+            <h3>💰 Refund Breakdown</h3>
+            <table style="width: 100%; border-collapse: collapse;">
+                <tr>
+                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0;">Item Refund:</td>
+                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: right;">
+                        $<span th:text="${#numbers.formatDecimal(itemRefund, 1, 2)}">75.00</span>
+                    </td>
+                </tr>
+                <tr th:if="${taxRefund and taxRefund > 0}">
+                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0;">Tax Refund:</td>
+                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: right;">
+                        $<span th:text="${#numbers.formatDecimal(taxRefund, 1, 2)}">9.75</span>
+                    </td>
+                </tr>
+                <tr th:if="${shippingRefund and shippingRefund > 0}">
+                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0;">Shipping Refund:</td>
+                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: right;">
+                        $<span th:text="${#numbers.formatDecimal(shippingRefund, 1, 2)}">5.22</span>
+                    </td>
+                </tr>
+                <tr th:if="${restockingFee and restockingFee > 0}">
+                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; color: #e53e3e;">Restocking Fee:</td>
+                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: right; color: #e53e3e;">
+                        -$<span th:text="${#numbers.formatDecimal(restockingFee, 1, 2)}">0.00</span>
+                    </td>
+                </tr>
+                <tr style="background-color: #f0fff4; font-weight: bold; font-size: 16px;">
+                    <td style="padding: 12px; border-top: 2px solid #48bb78;">Total Refunded:</td>
+                    <td style="padding: 12px; border-top: 2px solid #48bb78; text-align: right;">
+                        $<span th:text="${#numbers.formatDecimal(refundAmount, 1, 2)}">89.97</span>
+                    </td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- Payment Method Information -->
+        <div class="section">
+            <h3>💳 Refund Payment Details</h3>
+            <p><strong>Payment Method:</strong> <span th:text="${originalPaymentMethod}">Visa ending in 1234</span></p>
+            <p><strong>Transaction ID:</strong> <span th:text="${transactionId}">ref_1234567890abcdef</span></p>
+            <p><strong>Processing Date:</strong> <span th:text="${#temporals.format(refundDate, 'MMMM dd, yyyy')}">July 28, 2024</span></p>
+            <p><strong>Expected in Account:</strong> 5-10 business days from processing date</p>
+        </div>
+
+        <!-- What if you don't see the refund -->
+        <div class="section">
+            <h3>❓ Don't See Your Refund Yet?</h3>
+            <p>Refunds can take time to process through banking systems:</p>
+            <ul>
+                <li><strong>Credit Cards:</strong> 5-10 business days</li>
+                <li><strong>Debit Cards:</strong> 3-7 business days</li>
+                <li><strong>PayPal:</strong> 1-3 business days</li>
+                <li><strong>Bank Transfers:</strong> 3-5 business days</li>
+            </ul>
+            <p>If you don't see the refund after 10 business days, please contact us with your transaction ID.</p>
+        </div>
+
+        <!-- Action Buttons -->
+        <div style="text-align: center; margin: 30px 0;">
+            <a href="https://silkywhisper.ca/account/orders" class="button">View Order History</a>
+            <a href="https://silkywhisper.ca/account/returns" class="button">My Returns</a>
+        </div>
+
+        <!-- Feedback Request -->
+        <div class="section">
+            <h3>💬 How Was Your Return Experience?</h3>
+            <p>We're always working to improve our return process. Your feedback helps us serve you better!</p>
+            <div style="text-align: center; margin: 20px 0;">
+                <a href="https://silkywhisper.ca/feedback/return" class="button">Share Feedback</a>
+            </div>
+        </div>
+
+        <!-- Canadian Consumer Information -->
+        <div class="section">
+            <h3>🇨🇦 Canadian Consumer Protection</h3>
+            <p>Your return was processed in accordance with Canadian consumer protection laws:</p>
+            <ul>
+                <li><strong>Consumer Protection Act:</strong> 14-day return right honored</li>
+                <li><strong>Refund Processing:</strong> Completed within required timeframes</li>
+                <li><strong>Privacy Protection:</strong> Your information handled per PIPEDA requirements</li>
+                <li><strong>Dispute Resolution:</strong> Contact us first, or your provincial consumer office if needed</li>
+            </ul>
+        </div>
+
+        <!-- Contact Information -->
+        <div class="section">
+            <h3>💬 Questions About Your Refund?</h3>
+            <p>Our customer service team is here to help!</p>
+            <p>📧 <a href="mailto:refunds@silkywhisper.ca">refunds@silkywhisper.ca</a></p>
+            <p>📞 1-800-WHISPER (1-800-944-7737)</p>
+            <p>🕐 Hours: Monday-Friday 9AM-5PM EST</p>
+            <p><strong>Reference:</strong> Transaction ID <span th:text="${transactionId}">ref_1234567890abcdef</span></p>
+        </div>
+
+        <!-- Shop Again -->
+        <div style="text-align: center; margin: 40px 0; padding: 30px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 12px; color: white;">
+            <h3 style="margin-top: 0; color: white;">🛍️ Shop With Confidence</h3>
+            <p style="margin-bottom: 20px;">Thank you for giving us the opportunity to make things right. We hope to serve you again soon!</p>
+            <a href="https://silkywhisper.ca" 
+               style="background: white; color: #667eea; padding: 12px 30px; text-decoration: none; border-radius: 25px; font-weight: bold; transition: transform 0.2s;"
+               onmouseover="this.style.transform='translateY(-2px)'"
+               onmouseout="this.style.transform='translateY(0)'">
+                Continue Shopping
+            </a>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p>Thank you for choosing Silky Whisper Shop!</p>
+            <p>🌸 Your satisfaction is our priority 🌸</p>
+            <p style="font-size: 12px; margin-top: 15px;">
+                This email was sent to <span th:text="${customerEmail}">customer@example.com</span><br>
+                Questions? Visit <a href="https://silkywhisper.ca/help" style="color: #667eea;">our help center</a>
+            </p>
+        </div>
+    </div>
+</body>
+</html>

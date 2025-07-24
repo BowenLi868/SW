@@ -437,6 +437,274 @@ public class EmailTemplateService {
         return false;
     }
 
+    // ⭐ ORDER NOTIFICATION TEMPLATE METHODS
+    
+    /**
+     * Send order confirmation email using Thymeleaf template
+     */
+    public void sendOrderConfirmationEmail(String customerEmail, Map<String, Object> orderData) {
+        Context context = new Context(Locale.CANADA);
+        context.setVariables(orderData);
+        addCanadianComplianceData(context, orderData);
+        
+        String htmlContent = templateEngine.process("email/order-confirmation", context);
+        
+        emailService.sendHtmlEmail(
+            customerEmail,
+            "Order Confirmation - Silky Whisper Shop",
+            htmlContent,
+            "Your order has been confirmed! Thank you for choosing Silky Whisper Shop."
+        );
+    }
+
+    /**
+     * Send shipping notification email using Thymeleaf template
+     */
+    public void sendShippingNotificationEmail(String customerEmail, Map<String, Object> shippingData) {
+        Context context = new Context(Locale.CANADA);
+        context.setVariables(shippingData);
+        addTrackingUrl(context, shippingData);
+        
+        String htmlContent = templateEngine.process("email/shipping-notification", context);
+        
+        emailService.sendHtmlEmail(
+            customerEmail,
+            "Your Order Has Shipped - Silky Whisper Shop",
+            htmlContent,
+            "Good news! Your order is on its way. Track your package with the details inside."
+        );
+    }
+
+    /**
+     * Send return request confirmation email using Thymeleaf template
+     */
+    public void sendReturnRequestConfirmationEmail(String customerEmail, Map<String, Object> returnData) {
+        Context context = new Context(Locale.CANADA);
+        context.setVariables(returnData);
+        addConsumerRightsData(context);
+        
+        String htmlContent = templateEngine.process("email/return-request-confirmation", context);
+        
+        emailService.sendHtmlEmail(
+            customerEmail,
+            "Return Request Confirmation - Silky Whisper Shop",
+            htmlContent,
+            "We've received your return request. Here's what happens next."
+        );
+    }
+
+    /**
+     * Send return approval email using Thymeleaf template
+     */
+    public void sendReturnApprovalEmail(String customerEmail, Map<String, Object> approvalData) {
+        Context context = new Context(Locale.CANADA);
+        context.setVariables(approvalData);
+        addReturnShippingData(context, approvalData);
+        
+        String htmlContent = templateEngine.process("email/return-approved", context);
+        
+        emailService.sendHtmlEmail(
+            customerEmail,
+            "Return Approved - Silky Whisper Shop",
+            htmlContent,
+            "Great news! Your return has been approved. Download your shipping label and send it back."
+        );
+    }
+
+    /**
+     * Send refund processed email using Thymeleaf template
+     */
+    public void sendRefundProcessedEmail(String customerEmail, Map<String, Object> refundData) {
+        Context context = new Context(Locale.CANADA);
+        context.setVariables(refundData);
+        addRefundTimelineData(context, refundData);
+        
+        String htmlContent = templateEngine.process("email/refund-processed", context);
+        
+        emailService.sendHtmlEmail(
+            customerEmail,
+            "Refund Processed - Silky Whisper Shop",
+            htmlContent,
+            "Your refund has been processed! It will appear on your payment method in 5-10 business days."
+        );
+    }
+
+    /**
+     * Send return status update email using Thymeleaf template
+     */
+    public void sendReturnStatusUpdateEmail(String customerEmail, Map<String, Object> statusData) {
+        Context context = new Context(Locale.CANADA);
+        context.setVariables(statusData);
+        
+        String status = (String) statusData.get("newStatus");
+        String subject = "Return Status Update - " + getStatusDisplayName(status);
+        
+        // For now, use return-request-confirmation template with updated data
+        // In production, create specific status update templates
+        String htmlContent = templateEngine.process("email/return-request-confirmation", context);
+        
+        emailService.sendHtmlEmail(
+            customerEmail,
+            subject,
+            htmlContent,
+            "Update on your return request RMA #" + statusData.get("rmaNumber")
+        );
+    }
+
+    // Helper methods for template processing
+    
+    private void addCanadianComplianceData(Context context, Map<String, Object> orderData) {
+        context.setVariable("taxJurisdiction", orderData.getOrDefault("taxJurisdiction", "ON"));
+        context.setVariable("consumerRightsNotice", true);
+        context.setVariable("pipedaCompliance", true);
+        context.setVariable("distanceSaleRights", "14 days");
+        context.setVariable("businessNumber", "123456789RT0001");
+        context.setVariable("businessAddress", "123 Business Street, Mississauga, ON L5B 3A1");
+        context.setVariable("adultRetailerLicense", true);
+    }
+
+    private void addTrackingUrl(Context context, Map<String, Object> shippingData) {
+        String carrier = (String) shippingData.get("shippingCarrier");
+        String trackingNumber = (String) shippingData.get("trackingNumber");
+        
+        if (carrier != null && trackingNumber != null) {
+            String trackingUrl = switch (carrier.toLowerCase()) {
+                case "canada post" -> "https://www.canadapost.ca/trackweb/en#/details/" + trackingNumber;
+                case "purolator" -> "https://www.purolator.com/en/shipping/tracker?pins=" + trackingNumber;
+                case "fedex" -> "https://www.fedex.com/fedextrack/?trknbr=" + trackingNumber;
+                case "ups" -> "https://www.ups.com/track?tracknum=" + trackingNumber;
+                default -> null;
+            };
+            context.setVariable("trackingUrl", trackingUrl);
+        }
+    }
+
+    private void addConsumerRightsData(Context context) {
+        context.setVariable("consumerProtectionAct", true);
+        context.setVariable("coolingOffPeriod", "14 days");
+        context.setVariable("provincialConsumerOffice", "Ontario Ministry of Government and Consumer Services");
+        context.setVariable("consumerHotline", "1-800-889-9768");
+        context.setVariable("consumerWebsite", "https://www.ontario.ca/page/consumer-protection-ontario");
+    }
+
+    private void addReturnShippingData(Context context, Map<String, Object> approvalData) {
+        String returnCarrier = (String) approvalData.getOrDefault("returnCarrier", "Canada Post");
+        context.setVariable("returnCarrier", returnCarrier);
+        
+        String rmaNumber = (String) approvalData.get("rmaNumber");
+        context.setVariable("shippingLabelUrl", "/api/returns/shipping-label/" + rmaNumber);
+        
+        context.setVariable("returnAddress", Map.of(
+            "company", "Silky Whisper Shop - Returns",
+            "address", "123 Business Street",
+            "city", "Mississauga",
+            "province", "ON",
+            "postalCode", "L5B 3A1",
+            "country", "Canada"
+        ));
+    }
+
+    private void addRefundTimelineData(Context context, Map<String, Object> refundData) {
+        String paymentMethod = (String) refundData.get("originalPaymentMethod");
+        
+        String timeline = switch (paymentMethod != null ? paymentMethod.toLowerCase() : "credit") {
+            case "credit", "visa", "mastercard", "amex" -> "5-10 business days";
+            case "debit", "interac" -> "3-7 business days";
+            case "paypal" -> "1-3 business days";
+            case "bank transfer" -> "3-5 business days";
+            default -> "5-10 business days";
+        };
+        
+        context.setVariable("refundTimeline", timeline);
+        context.setVariable("refundDate", LocalDateTime.now());
+    }
+
+    private String getStatusDisplayName(String status) {
+        return switch (status != null ? status.toUpperCase() : "") {
+            case "UNDER_REVIEW" -> "Under Review";
+            case "APPROVED" -> "Approved";
+            case "DENIED" -> "Denied";
+            case "SHIPPING_LABEL_SENT" -> "Shipping Label Sent";
+            case "IN_TRANSIT" -> "In Transit";
+            case "RECEIVED" -> "Package Received";
+            case "INSPECTING" -> "Quality Inspection";
+            case "INSPECTION_COMPLETE" -> "Inspection Complete";
+            case "REFUND_PROCESSING" -> "Processing Refund";
+            case "REFUND_PROCESSED" -> "Refund Processed";
+            case "COMPLETED" -> "Return Complete";
+            case "CANCELLED" -> "Return Cancelled";
+            default -> "Status Update";
+        };
+    }
+
+    /**
+     * Template data builders for order notifications
+     */
+    public static class OrderTemplateDataBuilder {
+        
+        public static Map<String, Object> buildOrderConfirmationData(
+                com.silkywhisper.models.Order order,
+                List<com.silkywhisper.models.OrderItem> orderItems) {
+            
+            return Map.of(
+                "order", order,
+                "orderItems", orderItems,
+                "orderNumber", order.getOrderNumber(),
+                "customerName", order.getCustomerName(),
+                "customerEmail", order.getCustomerEmail(),
+                "orderDate", order.getCreatedAt(),
+                "orderTotal", order.getTotalAmount(),
+                "estimatedDelivery", order.getEstimatedDeliveryDate(),
+                "requiresAgeVerification", order.getRequiresAgeVerification(),
+                "shippingAddress", buildAddressMap(order),
+                "billingAddress", buildBillingAddressMap(order)
+            );
+        }
+        
+        public static Map<String, Object> buildShippingNotificationData(
+                com.silkywhisper.models.Order order,
+                String trackingNumber,
+                String carrier) {
+            
+            return Map.of(
+                "order", order,
+                "orderNumber", order.getOrderNumber(),
+                "customerName", order.getCustomerName(),
+                "customerEmail", order.getCustomerEmail(),
+                "trackingNumber", trackingNumber,
+                "shippingCarrier", carrier,
+                "shippedDate", order.getShippedAt(),
+                "estimatedDelivery", order.getEstimatedDeliveryDate(),
+                "requiresAgeVerification", order.getRequiresAgeVerification(),
+                "orderItems", order.getOrderItems(),
+                "shippingAddress", buildAddressMap(order)
+            );
+        }
+        
+        private static Map<String, Object> buildAddressMap(com.silkywhisper.models.Order order) {
+            return Map.of(
+                "name", order.getShippingName(),
+                "address", order.getShippingAddress(),
+                "city", order.getShippingCity(),
+                "province", order.getShippingProvince(),
+                "postalCode", order.getShippingPostalCode(),
+                "country", order.getShippingCountry(),
+                "phone", order.getShippingPhone() != null ? order.getShippingPhone() : ""
+            );
+        }
+        
+        private static Map<String, Object> buildBillingAddressMap(com.silkywhisper.models.Order order) {
+            return Map.of(
+                "name", order.getBillingName(),
+                "address", order.getBillingAddress(),
+                "city", order.getBillingCity(),
+                "province", order.getBillingProvince(),
+                "postalCode", order.getBillingPostalCode(),
+                "country", order.getBillingCountry()
+            );
+        }
+    }
+
     // Default templates creation
     public void createDefaultTemplates() {
         if (emailTemplateRepository.count() == 0) {

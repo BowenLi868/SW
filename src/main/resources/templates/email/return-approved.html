@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Return Approved - Silky Whisper Shop</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f9f9f9;
+        }
+        .container {
+            background-color: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            border-bottom: 2px solid #e8f4f8;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+        .logo {
+            font-size: 28px;
+            font-weight: bold;
+            color: #2c5282;
+            margin-bottom: 10px;
+        }
+        .approved-badge {
+            background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 25px;
+            display: inline-block;
+            font-weight: bold;
+            margin: 20px 0;
+            font-size: 18px;
+        }
+        .refund-info {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            margin: 25px 0;
+        }
+        .refund-amount {
+            font-size: 32px;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .section {
+            margin: 25px 0;
+            padding: 20px;
+            background-color: #f8fafc;
+            border-radius: 8px;
+            border-left: 4px solid #48bb78;
+        }
+        .section h3 {
+            margin-top: 0;
+            color: #2d3748;
+            font-size: 18px;
+        }
+        .shipping-label-box {
+            background-color: #e6fffa;
+            border: 2px solid #38b2ac;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: center;
+        }
+        .button {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            text-decoration: none;
+            border-radius: 25px;
+            font-weight: bold;
+            margin: 15px 10px 15px 0;
+            transition: transform 0.2s;
+        }
+        .button:hover {
+            transform: translateY(-2px);
+        }
+        .button.primary {
+            background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
+            font-size: 16px;
+            padding: 15px 35px;
+        }
+        .checklist {
+            background-color: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .checklist li {
+            margin: 8px 0;
+            padding-left: 25px;
+            position: relative;
+        }
+        .checklist li::before {
+            content: "☐";
+            position: absolute;
+            left: 0;
+            font-size: 16px;
+        }
+        .urgent-box {
+            background-color: #fed7d7;
+            border: 2px solid #fc8181;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 20px 0;
+            color: #742a2a;
+        }
+        .warning-box {
+            background-color: #fef5e7;
+            border: 1px solid #ed8936;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 20px 0;
+            color: #744210;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #e2e8f0;
+            color: #718096;
+            font-size: 14px;
+        }
+        @media only screen and (max-width: 600px) {
+            body {
+                padding: 10px;
+            }
+            .container {
+                padding: 20px;
+            }
+            .refund-amount {
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="logo">🌸 Silky Whisper Shop</div>
+            <div class="approved-badge">
+                ✅ Return Request Approved!
+            </div>
+            <p>RMA #<span th:text="${rmaNumber}">RMA240724001</span></p>
+        </div>
+
+        <!-- Refund Information -->
+        <div class="refund-info">
+            <h3 style="margin-top: 0; color: white;">💰 Refund Amount</h3>
+            <div class="refund-amount">$<span th:text="${#numbers.formatDecimal(refundAmount, 1, 2)}">89.97</span></div>
+            <p style="margin-bottom: 0;">Will be processed after we receive your return</p>
+        </div>
+
+        <!-- Urgent Action Required -->
+        <div class="urgent-box">
+            <strong>⏰ Action Required - Time Sensitive</strong><br>
+            You must ship your return within <strong>7 days</strong> of receiving this approval.
+            Your return deadline is <strong th:text="${#temporals.format(returnDeadline, 'MMMM dd, yyyy')}">August 7, 2024</strong>.
+        </div>
+
+        <!-- Return Shipping Label -->
+        <div class="shipping-label-box">
+            <h3 style="margin-top: 0; color: #234e52;">📋 Get Your Return Shipping Label</h3>
+            <p>We've prepared a prepaid return shipping label for you!</p>
+            <a href="#" class="button primary">Download Shipping Label</a>
+            <p style="font-size: 14px; margin-top: 15px;">
+                <strong>Cost:</strong> FREE (prepaid by us)<br>
+                <strong>Carrier:</strong> <span th:text="${returnCarrier ?: 'Canada Post'}">Canada Post</span>
+            </p>
+        </div>
+
+        <!-- Step-by-Step Return Instructions -->
+        <div class="section">
+            <h3>📦 Return Instructions</h3>
+            <p><strong>Follow these steps carefully:</strong></p>
+            <div class="checklist">
+                <ol style="padding-left: 20px;">
+                    <li><strong>Download and print</strong> the return shipping label above</li>
+                    <li><strong>Pack your items</strong> in the original packaging if possible</li>
+                    <li><strong>Include all accessories</strong> and documentation that came with the items</li>
+                    <li><strong>Write your RMA number</strong> on a piece of paper and include it in the package</li>
+                    <li><strong>Seal the package securely</strong> with tape</li>
+                    <li><strong>Attach the shipping label</strong> to the outside of the package</li>
+                    <li><strong>Drop off or schedule pickup</strong> with the carrier</li>
+                    <li><strong>Keep your tracking number</strong> for your records</li>
+                </ol>
+            </div>
+        </div>
+
+        <!-- Adult Product Requirements (if applicable) -->
+        <div th:if="${requiresHygieneCompliance}" class="warning-box">
+            <strong>🔒 Adult Product Return Requirements</strong><br>
+            <strong>IMPORTANT:</strong> Before packing, verify that all adult products are:
+            <ul style="margin: 10px 0;">
+                <li>Unopened and in original sealed packaging</li>
+                <li>Hygiene seal completely intact</li>
+                <li>No signs of opening or tampering</li>
+            </ul>
+            <em>Items that don't meet these requirements will be rejected and returned to you at your expense.</em>
+        </div>
+
+        <!-- Refund Breakdown -->
+        <div class="section">
+            <h3>💰 Refund Breakdown</h3>
+            <table style="width: 100%; border-collapse: collapse;">
+                <tr>
+                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0;">Item Refund:</td>
+                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: right; font-weight: bold;">
+                        $<span th:text="${#numbers.formatDecimal(itemRefund, 1, 2)}">75.00</span>
+                    </td>
+                </tr>
+                <tr th:if="${taxRefund and taxRefund > 0}">
+                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0;">Tax Refund:</td>
+                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: right; font-weight: bold;">
+                        $<span th:text="${#numbers.formatDecimal(taxRefund, 1, 2)}">9.75</span>
+                    </td>
+                </tr>
+                <tr th:if="${shippingRefund and shippingRefund > 0}">
+                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0;">Shipping Refund:</td>
+                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: right; font-weight: bold;">
+                        $<span th:text="${#numbers.formatDecimal(shippingRefund, 1, 2)}">5.22</span>
+                    </td>
+                </tr>
+                <tr th:if="${restockingFee and restockingFee > 0}">
+                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; color: #e53e3e;">Restocking Fee (15%):</td>
+                    <td style="padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: right; font-weight: bold; color: #e53e3e;">
+                        -$<span th:text="${#numbers.formatDecimal(restockingFee, 1, 2)}">12.71</span>
+                    </td>
+                </tr>
+                <tr style="background-color: #f0fff4; font-weight: bold; font-size: 16px;">
+                    <td style="padding: 12px; border-top: 2px solid #48bb78;">Total Refund:</td>
+                    <td style="padding: 12px; border-top: 2px solid #48bb78; text-align: right;">
+                        $<span th:text="${#numbers.formatDecimal(refundAmount, 1, 2)}">89.97</span>
+                    </td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- Approval Details -->
+        <div class="section">
+            <h3>📋 Approval Details</h3>
+            <p><strong>Approved By:</strong> Customer Service Team</p>
+            <p><strong>Approval Date:</strong> <span th:text="${#temporals.format(approvalDate, 'MMMM dd, yyyy')}">July 26, 2024</span></p>
+            <p><strong>Original Order:</strong> <span th:text="${orderNumber}">SW20240724001</span></p>
+            <p th:if="${approvalNotes}"><strong>Notes:</strong> <span th:text="${approvalNotes}">Standard return approval</span></p>
+        </div>
+
+        <!-- Action Buttons -->
+        <div style="text-align: center; margin: 30px 0;">
+            <a href="#" class="button primary">Download Shipping Label</a>
+            <a th:href="'/api/returns/track/' + ${rmaNumber} + '?email=' + ${customerEmail}" class="button">Track Return</a>
+        </div>
+
+        <!-- Important Reminders -->
+        <div class="section">
+            <h3>⚠️ Important Reminders</h3>
+            <ul>
+                <li><strong>Ship within 7 days</strong> of receiving this approval</li>
+                <li><strong>Use only our shipping label</strong> - other labels will not be accepted</li>
+                <li><strong>Pack securely</strong> to prevent damage during transit</li>
+                <li><strong>Include your RMA number</strong> inside the package</li>
+                <li><strong>Keep your tracking number</strong> until refund is complete</li>
+                <li><strong>Check package contents</strong> before sealing (especially for adult products)</li>
+            </ul>
+        </div>
+
+        <!-- Refund Processing Timeline -->
+        <div class="section">
+            <h3>⏰ What Happens Next</h3>
+            <ol>
+                <li><strong>You ship the return</strong> (within 7 days)</li>
+                <li><strong>We receive your package</strong> (2-5 business days)</li>
+                <li><strong>Quality inspection</strong> (1-2 business days)</li>
+                <li><strong>Refund processed</strong> (same day after inspection)</li>
+                <li><strong>Refund appears</strong> on your payment method (5-10 business days)</li>
+            </ol>
+            <p><strong>Total Timeline:</strong> 8-17 business days from when you ship</p>
+        </div>
+
+        <!-- Contact Information -->
+        <div class="section">
+            <h3>💬 Questions About Your Return?</h3>
+            <p>Our returns team is here to help!</p>
+            <p>📧 <a href="mailto:returns@silkywhisper.ca">returns@silkywhisper.ca</a></p>
+            <p>📞 1-800-WHISPER (1-800-944-7737)</p>
+            <p>🕐 Hours: Monday-Friday 9AM-5PM EST</p>
+            <p><strong>Always reference:</strong> RMA #<span th:text="${rmaNumber}">RMA240724001</span></p>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p>Thank you for choosing Silky Whisper Shop!</p>
+            <p>🌸 Your satisfaction is our priority 🌸</p>
+            <p style="font-size: 12px; margin-top: 15px;">
+                This email was sent to <span th:text="${customerEmail}">customer@example.com</span><br>
+                Track your return status at <a href="https://silkywhisper.ca/account/returns" style="color: #667eea;">silkywhisper.ca/account/returns</a>
+            </p>
+        </div>
+    </div>
+</body>
+</html>

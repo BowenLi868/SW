@@ -41,6 +41,9 @@ public class OrderService {
     private EmailService emailService;
     
     @Autowired
+    private EmailTemplateService emailTemplateService;
+    
+    @Autowired
     private ProductRepository productRepository;
     
     @Autowired
@@ -820,18 +823,10 @@ public class OrderService {
     private void sendOrderConfirmationEmail(Order order) {
         try {
             String recipientEmail = order.getCustomerEmail();
-            Map<String, Object> templateData = new HashMap<>();
-            templateData.put("order", order);
-            templateData.put("orderItems", order.getOrderItems());
-            templateData.put("customerName", order.getCustomerName());
-            templateData.put("orderNumber", order.getOrderNumber());
-            templateData.put("orderTotal", order.getTotalAmount());
-            templateData.put("shippingAddress", order.getShippingAddress());
-            templateData.put("billingAddress", order.getBillingAddress());
-            templateData.put("orderDate", order.getCreatedAt());
-            templateData.put("estimatedDelivery", order.getEstimatedDeliveryDate());
+            Map<String, Object> templateData = EmailTemplateService.OrderTemplateDataBuilder
+                .buildOrderConfirmationData(order, order.getOrderItems());
             
-            emailService.sendOrderConfirmationEmail(recipientEmail, templateData);
+            emailTemplateService.sendOrderConfirmationEmail(recipientEmail, templateData);
             
             order.setConfirmationEmailSent(true);
             orderRepository.save(order);
@@ -845,17 +840,10 @@ public class OrderService {
     private void sendShippingNotificationEmail(Order order) {
         try {
             String recipientEmail = order.getCustomerEmail();
-            Map<String, Object> templateData = new HashMap<>();
-            templateData.put("order", order);
-            templateData.put("orderNumber", order.getOrderNumber());
-            templateData.put("customerName", order.getCustomerName());
-            templateData.put("trackingNumber", order.getTrackingNumber());
-            templateData.put("shippingCarrier", order.getShippingCarrier());
-            templateData.put("estimatedDelivery", order.getEstimatedDeliveryDate());
-            templateData.put("shippingAddress", order.getShippingAddress());
-            templateData.put("orderItems", order.getOrderItems());
+            Map<String, Object> templateData = EmailTemplateService.OrderTemplateDataBuilder
+                .buildShippingNotificationData(order, order.getTrackingNumber(), order.getShippingCarrier());
             
-            emailService.sendShippingNotificationEmail(recipientEmail, templateData);
+            emailTemplateService.sendShippingNotificationEmail(recipientEmail, templateData);
             
             order.setShippingEmailSent(true);
             orderRepository.save(order);
