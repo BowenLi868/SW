@@ -38,6 +38,9 @@ public class RefundService {
     
     @Autowired
     private NotificationService notificationService;
+    
+    @Autowired
+    private ReturnPolicyService returnPolicyService;
 
     // Canadian return policy constants
     private static final int STANDARD_RETURN_DAYS = 14;

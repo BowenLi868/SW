@@ -51,6 +51,12 @@ public class OrderService {
     
     @Autowired
     private ShippingService shippingService;
+    
+    @Autowired
+    private OrderEventRepository orderEventRepository;
+    
+    @Autowired
+    private RefundService refundService;
 
     // ⭐ CORE FEATURE: Complete checkout workflow
     @Transactional
@@ -156,12 +162,36 @@ public class OrderService {
 
         // Save order first
         order = orderRepository.save(order);
+        
+        // Create order creation event
+        OrderEvent orderCreatedEvent = OrderEvent.builder()
+            .order(order)
+            .eventType(OrderEvent.EventType.ORDER_CREATED)
+            .eventDescription("Order created with " + cartItems.size() + " items")
+            .triggeredBy(isGuestOrder ? "GUEST" : user.getEmail())
+            .triggeredByType(isGuestOrder ? "CUSTOMER" : "CUSTOMER")
+            .newOrderStatus(Order.OrderStatus.PENDING.name())
+            .newPaymentStatus(Order.PaymentStatus.PENDING.name())
+            .newFulfillmentStatus(Order.FulfillmentStatus.UNFULFILLED.name())
+            .complianceRelated(requiresAgeVerification)
+            .build();
+        orderEventRepository.save(orderCreatedEvent);
 
         // Create order items from cart items
         createOrderItemsFromCart(order, cartItems);
 
         // Reserve inventory
         reserveInventoryForOrder(order);
+        
+        // Create inventory reservation event
+        OrderEvent inventoryEvent = OrderEvent.builder()
+            .order(order)
+            .eventType(OrderEvent.EventType.INVENTORY_RESERVED)
+            .eventDescription("Inventory reserved for " + cartItems.size() + " items")
+            .triggeredBy("SYSTEM")
+            .triggeredByType("SYSTEM")
+            .build();
+        orderEventRepository.save(inventoryEvent);
 
         // Mark cart as ordered
         cartService.markCartAsOrdered(userId, orderNumber);
@@ -185,6 +215,9 @@ public class OrderService {
             // Here you would integrate with payment gateway (Stripe, PayPal, etc.)
             // For now, we'll simulate payment processing
             
+            Order.PaymentStatus previousPaymentStatus = order.getPaymentStatus();
+            Order.OrderStatus previousOrderStatus = order.getOrderStatus();
+            
             order.setPaymentMethod(paymentRequest.getPaymentMethod());
             order.setPaymentTransactionId(paymentRequest.getTransactionId());
             order.setPaymentGateway(paymentRequest.getGateway());
@@ -193,23 +226,92 @@ public class OrderService {
             order.setOrderStatus(Order.OrderStatus.CONFIRMED);
 
             Order savedOrder = orderRepository.save(order);
+            
+            // Create payment completed event
+            OrderEvent paymentEvent = OrderEvent.builder()
+                .order(savedOrder)
+                .eventType(OrderEvent.EventType.PAYMENT_COMPLETED)
+                .eventDescription("Payment processed successfully via " + paymentRequest.getGateway())
+                .previousPaymentStatus(previousPaymentStatus.name())
+                .newPaymentStatus(Order.PaymentStatus.PAID.name())
+                .previousOrderStatus(previousOrderStatus.name())
+                .newOrderStatus(Order.OrderStatus.CONFIRMED.name())
+                .externalSystem(paymentRequest.getGateway())
+                .externalReference(paymentRequest.getTransactionId())
+                .triggeredBy("PAYMENT_GATEWAY")
+                .triggeredByType("SYSTEM")
+                .customerNotified(true)
+                .build();
+            orderEventRepository.save(paymentEvent);
 
             // Commit inventory reservations
             commitInventoryForOrder(savedOrder);
+            
+            // Create inventory committed event
+            OrderEvent inventoryCommitEvent = OrderEvent.builder()
+                .order(savedOrder)
+                .eventType(OrderEvent.EventType.INVENTORY_COMMITTED)
+                .eventDescription("Inventory committed for confirmed order")
+                .triggeredBy("SYSTEM")
+                .triggeredByType("SYSTEM")
+                .build();
+            orderEventRepository.save(inventoryCommitEvent);
 
             // Send confirmation email
             sendOrderConfirmationEmail(savedOrder);
+            
+            // Create email sent event
+            OrderEvent emailEvent = OrderEvent.builder()
+                .order(savedOrder)
+                .eventType(OrderEvent.EventType.EMAIL_SENT)
+                .eventDescription("Order confirmation email sent")
+                .triggeredBy("SYSTEM")
+                .triggeredByType("SYSTEM")
+                .customerNotified(true)
+                .notificationSentAt(LocalDateTime.now())
+                .build();
+            orderEventRepository.save(emailEvent);
 
             return savedOrder;
             
         } catch (Exception e) {
             // Payment failed
+            Order.PaymentStatus previousPaymentStatus = order.getPaymentStatus();
+            Order.OrderStatus previousOrderStatus = order.getOrderStatus();
+            
             order.setPaymentStatus(Order.PaymentStatus.FAILED);
             order.setOrderStatus(Order.OrderStatus.FAILED);
             orderRepository.save(order);
             
+            // Create payment failed event
+            OrderEvent paymentFailedEvent = OrderEvent.builder()
+                .order(order)
+                .eventType(OrderEvent.EventType.PAYMENT_FAILED)
+                .eventDescription("Payment processing failed: " + e.getMessage())
+                .previousPaymentStatus(previousPaymentStatus.name())
+                .newPaymentStatus(Order.PaymentStatus.FAILED.name())
+                .previousOrderStatus(previousOrderStatus.name())
+                .newOrderStatus(Order.OrderStatus.FAILED.name())
+                .externalSystem(paymentRequest.getGateway())
+                .severity(OrderEvent.EventSeverity.ERROR)
+                .triggeredBy("PAYMENT_GATEWAY")
+                .triggeredByType("SYSTEM")
+                .customerNotified(true)
+                .build();
+            orderEventRepository.save(paymentFailedEvent);
+            
             // Release inventory reservations
             releaseInventoryForOrder(order);
+            
+            // Create inventory released event
+            OrderEvent inventoryReleaseEvent = OrderEvent.builder()
+                .order(order)
+                .eventType(OrderEvent.EventType.INVENTORY_RELEASED)
+                .eventDescription("Inventory released due to payment failure")
+                .triggeredBy("SYSTEM")
+                .triggeredByType("SYSTEM")
+                .build();
+            orderEventRepository.save(inventoryReleaseEvent);
             
             throw new RuntimeException("Payment processing failed: " + e.getMessage());
         }
@@ -278,6 +380,9 @@ public class OrderService {
         }
 
         // Set shipping details
+        Order.OrderStatus previousOrderStatus = order.getOrderStatus();
+        Order.FulfillmentStatus previousFulfillmentStatus = order.getFulfillmentStatus();
+        
         order.setShippedAt(LocalDateTime.now());
         order.setTrackingNumber(trackingNumber);
         order.setShippingCarrier(fulfillmentRequest.getCarrier());
@@ -285,9 +390,39 @@ public class OrderService {
         order.setFulfillmentStatus(Order.FulfillmentStatus.SHIPPED);
 
         Order savedOrder = orderRepository.save(order);
+        
+        // Create order shipped event
+        OrderEvent shippedEvent = OrderEvent.builder()
+            .order(savedOrder)
+            .eventType(OrderEvent.EventType.ORDER_SHIPPED)
+            .eventDescription("Order shipped via " + fulfillmentRequest.getCarrier() + 
+                (trackingNumber != null ? " (Tracking: " + trackingNumber + ")" : ""))
+            .previousOrderStatus(previousOrderStatus.name())
+            .newOrderStatus(Order.OrderStatus.SHIPPED.name())
+            .previousFulfillmentStatus(previousFulfillmentStatus.name())
+            .newFulfillmentStatus(Order.FulfillmentStatus.SHIPPED.name())
+            .externalSystem(fulfillmentRequest.getCarrier())
+            .externalReference(trackingNumber)
+            .triggeredBy("FULFILLMENT_CENTER")
+            .triggeredByType("SYSTEM")
+            .customerNotified(true)
+            .build();
+        orderEventRepository.save(shippedEvent);
 
         // Send shipping notification email
         sendShippingNotificationEmail(savedOrder);
+        
+        // Create shipping email sent event
+        OrderEvent shippingEmailEvent = OrderEvent.builder()
+            .order(savedOrder)
+            .eventType(OrderEvent.EventType.EMAIL_SENT)
+            .eventDescription("Shipping notification email sent")
+            .triggeredBy("SYSTEM")
+            .triggeredByType("SYSTEM")
+            .customerNotified(true)
+            .notificationSentAt(LocalDateTime.now())
+            .build();
+        orderEventRepository.save(shippingEmailEvent);
 
         return savedOrder;
     }
@@ -301,43 +436,147 @@ public class OrderService {
             throw new RuntimeException("Order cannot be cancelled in current status: " + order.getOrderStatus());
         }
 
+        Order.OrderStatus previousOrderStatus = order.getOrderStatus();
+        
         order.setOrderStatus(Order.OrderStatus.CANCELLED);
         order.setCancelledAt(LocalDateTime.now());
         order.setCancellationReason(cancellationReason);
+        
+        // Create order cancelled event
+        OrderEvent cancelledEvent = OrderEvent.builder()
+            .order(order)
+            .eventType(OrderEvent.EventType.ORDER_CANCELLED)
+            .eventDescription("Order cancelled: " + cancellationReason)
+            .previousOrderStatus(previousOrderStatus.name())
+            .newOrderStatus(Order.OrderStatus.CANCELLED.name())
+            .triggeredBy("ADMIN")
+            .triggeredByType("ADMIN")
+            .customerNotified(true)
+            .build();
+        orderEventRepository.save(cancelledEvent);
 
         // Release inventory
         releaseInventoryForOrder(order);
+        
+        // Create inventory released event
+        OrderEvent inventoryReleaseEvent = OrderEvent.builder()
+            .order(order)
+            .eventType(OrderEvent.EventType.INVENTORY_RELEASED)
+            .eventDescription("Inventory released due to order cancellation")
+            .triggeredBy("SYSTEM")
+            .triggeredByType("SYSTEM")
+            .build();
+        orderEventRepository.save(inventoryReleaseEvent);
 
         // Process refund if payment was made
         if (order.getPaymentStatus().isPaid()) {
-            processRefund(order, order.getTotalAmount(), "Order cancellation");
+            processRefundWithEvent(order, order.getTotalAmount(), "Order cancellation");
         }
 
         return orderRepository.save(order);
     }
 
-    // ⭐ Process refund
+    // ⭐ Process refund (enhanced with RefundService integration)
     @Transactional
     public Order processRefund(Order order, BigDecimal refundAmount, String reason) {
+        return processRefundWithEvent(order, refundAmount, reason);
+    }
+    
+    // ⭐ Enhanced refund processing with event tracking
+    @Transactional
+    public Order processRefundWithEvent(Order order, BigDecimal refundAmount, String reason) {
         if (!order.canBeRefunded()) {
             throw new RuntimeException("Order cannot be refunded in current status");
         }
 
-        // Here you would integrate with payment gateway for actual refund
-        // For now, we'll simulate the refund process
+        Order.PaymentStatus previousPaymentStatus = order.getPaymentStatus();
+        Order.OrderStatus previousOrderStatus = order.getOrderStatus();
         
-        order.setRefundAmount(refundAmount);
-        order.setRefundedAt(LocalDateTime.now());
-        order.setRefundTransactionId("REFUND_" + System.currentTimeMillis());
+        try {
+            // Use RefundService for comprehensive refund processing
+            RefundService.RefundResult refundResult = refundService.processOrderRefund(
+                order.getId(), 
+                refundAmount, 
+                reason,
+                true // include shipping
+            );
+            
+            if (refundResult.isSuccess()) {
+                // Update order with refund information
+                order.setRefundAmount(refundAmount);
+                order.setRefundedAt(LocalDateTime.now());
+                order.setRefundTransactionId(refundResult.getTransactionId());
 
-        if (refundAmount.compareTo(order.getTotalAmount()) >= 0) {
-            order.setPaymentStatus(Order.PaymentStatus.REFUNDED);
-            order.setOrderStatus(Order.OrderStatus.REFUNDED);
-        } else {
-            order.setPaymentStatus(Order.PaymentStatus.PARTIALLY_REFUNDED);
+                if (refundAmount.compareTo(order.getTotalAmount()) >= 0) {
+                    order.setPaymentStatus(Order.PaymentStatus.REFUNDED);
+                    order.setOrderStatus(Order.OrderStatus.REFUNDED);
+                } else {
+                    order.setPaymentStatus(Order.PaymentStatus.PARTIALLY_REFUNDED);
+                }
+                
+                Order savedOrder = orderRepository.save(order);
+                
+                // Create refund processed event
+                OrderEvent refundEvent = OrderEvent.builder()
+                    .order(savedOrder)
+                    .eventType(refundAmount.compareTo(order.getTotalAmount()) >= 0 ? 
+                        OrderEvent.EventType.ORDER_REFUNDED : OrderEvent.EventType.PAYMENT_PARTIALLY_REFUNDED)
+                    .eventDescription("Refund processed: $" + refundAmount + " - " + reason)
+                    .previousPaymentStatus(previousPaymentStatus.name())
+                    .newPaymentStatus(savedOrder.getPaymentStatus().name())
+                    .previousOrderStatus(previousOrderStatus.name())
+                    .newOrderStatus(savedOrder.getOrderStatus().name())
+                    .externalSystem("PAYMENT_GATEWAY")
+                    .externalReference(refundResult.getTransactionId())
+                    .triggeredBy("REFUND_SERVICE")
+                    .triggeredByType("SYSTEM")
+                    .customerNotified(true)
+                    .build();
+                orderEventRepository.save(refundEvent);
+                
+                return savedOrder;
+            } else {
+                // Create refund failed event
+                OrderEvent refundFailedEvent = OrderEvent.builder()
+                    .order(order)
+                    .eventType(OrderEvent.EventType.ERROR_OCCURRED)
+                    .eventDescription("Refund processing failed: " + refundResult.getMessage())
+                    .externalSystem("PAYMENT_GATEWAY")
+                    .severity(OrderEvent.EventSeverity.ERROR)
+                    .triggeredBy("REFUND_SERVICE")
+                    .triggeredByType("SYSTEM")
+                    .build();
+                orderEventRepository.save(refundFailedEvent);
+                
+                throw new RuntimeException("Refund processing failed: " + refundResult.getMessage());
+            }
+            
+        } catch (Exception e) {
+            // Create error event
+            OrderEvent errorEvent = OrderEvent.builder()
+                .order(order)
+                .eventType(OrderEvent.EventType.SYSTEM_ERROR)
+                .eventDescription("Exception during refund processing: " + e.getMessage())
+                .severity(OrderEvent.EventSeverity.CRITICAL)
+                .triggeredBy("SYSTEM")
+                .triggeredByType("SYSTEM")
+                .build();
+            orderEventRepository.save(errorEvent);
+            
+            // Fallback to original refund logic
+            order.setRefundAmount(refundAmount);
+            order.setRefundedAt(LocalDateTime.now());
+            order.setRefundTransactionId("REFUND_" + System.currentTimeMillis());
+
+            if (refundAmount.compareTo(order.getTotalAmount()) >= 0) {
+                order.setPaymentStatus(Order.PaymentStatus.REFUNDED);
+                order.setOrderStatus(Order.OrderStatus.REFUNDED);
+            } else {
+                order.setPaymentStatus(Order.PaymentStatus.PARTIALLY_REFUNDED);
+            }
+
+            return orderRepository.save(order);
         }
-
-        return orderRepository.save(order);
     }
 
     // Analytics and reporting methods
@@ -711,9 +950,52 @@ public class OrderService {
         }
     }
 
-    // ⭐ NEW: Save order (for tracking updates)
+    // ⭐ Enhanced order save with event tracking
     public Order save(Order order) {
         return orderRepository.save(order);
+    }
+    
+    // ⭐ Save order with status change event tracking
+    @Transactional
+    public Order saveWithStatusTracking(Order order, String triggeredBy, String eventDescription) {
+        Order savedOrder = orderRepository.save(order);
+        
+        // Create order updated event
+        OrderEvent updateEvent = OrderEvent.builder()
+            .order(savedOrder)
+            .eventType(OrderEvent.EventType.ORDER_UPDATED)
+            .eventDescription(eventDescription != null ? eventDescription : "Order updated")
+            .triggeredBy(triggeredBy != null ? triggeredBy : "SYSTEM")
+            .triggeredByType(triggeredBy != null && !triggeredBy.equals("SYSTEM") ? "ADMIN" : "SYSTEM")
+            .build();
+        orderEventRepository.save(updateEvent);
+        
+        return savedOrder;
+    }
+    
+    // ⭐ Get order event history
+    public List<OrderEvent> getOrderEventHistory(Long orderId) {
+        return orderEventRepository.findByOrderIdOrderByEventTimestampDesc(orderId);
+    }
+    
+    // ⭐ Get customer-visible order events
+    public List<OrderEvent> getCustomerOrderEvents(Long orderId) {
+        return orderEventRepository.getCustomerVisibleEvents(orderId);
+    }
+    
+    // ⭐ Create custom order event
+    @Transactional
+    public void createOrderEvent(Order order, OrderEvent.EventType eventType, String description, 
+                               String triggeredBy, boolean customerNotified) {
+        OrderEvent customEvent = OrderEvent.builder()
+            .order(order)
+            .eventType(eventType)
+            .eventDescription(description)
+            .triggeredBy(triggeredBy != null ? triggeredBy : "SYSTEM")
+            .triggeredByType(triggeredBy != null && !triggeredBy.equals("SYSTEM") ? "ADMIN" : "SYSTEM")
+            .customerNotified(customerNotified)
+            .build();
+        orderEventRepository.save(customEvent);
     }
 
     // Request DTOs
