@@ -3,6 +3,9 @@ package com.silkywhisper.core.config;
 import com.silkywhisper.core.security.JwtAuthenticationEntryPoint;
 import com.silkywhisper.core.security.JwtAuthenticationFilter;
 import com.silkywhisper.core.security.CustomUserDetailsService;
+import com.silkywhisper.security.CustomOAuth2UserService;
+import com.silkywhisper.security.OAuth2AuthenticationSuccessHandler;
+import com.silkywhisper.security.OAuth2AuthenticationFailureHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -39,6 +42,9 @@ public class SecurityConfig {
     private final CustomUserDetailsService userDetailsService;
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final CustomOAuth2UserService customOAuth2UserService;
+    private final OAuth2AuthenticationSuccessHandler oauth2AuthenticationSuccessHandler;
+    private final OAuth2AuthenticationFailureHandler oauth2AuthenticationFailureHandler;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -63,14 +69,38 @@ public class SecurityConfig {
         http
             .csrf(AbstractHttpConfigurer::disable)
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
             .exceptionHandling(exception -> exception.authenticationEntryPoint(jwtAuthenticationEntryPoint))
+            
+            // OAuth2 Login Configuration
+            .oauth2Login(oauth2 -> oauth2
+                .userInfoEndpoint(userInfo -> userInfo.userService(customOAuth2UserService))
+                .successHandler(oauth2AuthenticationSuccessHandler)
+                .failureHandler(oauth2AuthenticationFailureHandler)
+                .loginPage("/auth/login")
+                .authorizationEndpoint(authorization -> authorization
+                    .baseUri("/oauth2/authorization")
+                )
+                .redirectionEndpoint(redirection -> redirection
+                    .baseUri("/oauth2/callback/*")
+                )
+            )
+            
             .authorizeHttpRequests(auth -> auth
                 // Public endpoints for age verification and legal compliance
                 .requestMatchers("/api/public/**").permitAll()
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers("/api/compliance/**").permitAll()
                 .requestMatchers("/api/age-verification/**").permitAll()
+                
+                // OAuth2 endpoints
+                .requestMatchers("/oauth2/**").permitAll()
+                .requestMatchers("/auth/login").permitAll()
+                .requestMatchers("/auth/error").permitAll()
+                .requestMatchers("/auth/compliance-required").permitAll()
+                .requestMatchers("/auth/age-verification-required").permitAll()
+                .requestMatchers("/welcome").permitAll()
+                .requestMatchers("/cart/merge").permitAll()
                 
                 // Product catalog - public for SEO
                 .requestMatchers("/api/products/public/**").permitAll()

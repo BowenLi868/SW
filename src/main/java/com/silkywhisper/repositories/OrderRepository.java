@@ -5,6 +5,7 @@ import com.silkywhisper.models.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -16,6 +17,7 @@ import java.util.Optional;
 
 /**
  * Repository interface for Order entity operations
+ * Comprehensive queries for Canadian e-commerce order management
  */
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
@@ -23,148 +25,153 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     // Basic order queries
     Optional<Order> findByOrderNumber(String orderNumber);
     
-    boolean existsByOrderNumber(String orderNumber);
-
-    // User order queries
     List<Order> findByUserOrderByCreatedAtDesc(User user);
     
-    @Query("SELECT o FROM Order o WHERE o.user.id = :userId ORDER BY o.createdAt DESC")
-    Page<Order> findByUserIdOrderByCreatedAtDesc(@Param("userId") Long userId, Pageable pageable);
-
-    // Status-based queries
-    List<Order> findByStatus(Order.OrderStatus status);
+    Page<Order> findByUserOrderByCreatedAtDesc(User user, Pageable pageable);
     
-    @Query("SELECT o FROM Order o WHERE o.status = :status ORDER BY o.createdAt DESC")
-    Page<Order> findByStatusOrderByCreatedAtDesc(@Param("status") Order.OrderStatus status, Pageable pageable);
+    List<Order> findByGuestEmailOrderByCreatedAtDesc(String guestEmail);
 
-    @Query("SELECT o FROM Order o WHERE o.status IN ('PENDING', 'PROCESSING', 'SHIPPED') ORDER BY o.createdAt ASC")
+    // Order status queries
+    List<Order> findByOrderStatusOrderByCreatedAtDesc(Order.OrderStatus orderStatus);
+    
+    Page<Order> findByOrderStatusOrderByCreatedAtDesc(Order.OrderStatus orderStatus, Pageable pageable);
+    
+    List<Order> findByPaymentStatusOrderByCreatedAtDesc(Order.PaymentStatus paymentStatus);
+    
+    List<Order> findByFulfillmentStatusOrderByCreatedAtDesc(Order.FulfillmentStatus fulfillmentStatus);
+
+    // Multi-status queries
+    @Query("SELECT o FROM Order o WHERE o.orderStatus IN :statuses ORDER BY o.createdAt DESC")
+    List<Order> findByOrderStatusIn(@Param("statuses") List<Order.OrderStatus> statuses);
+    
+    @Query("SELECT o FROM Order o WHERE o.paymentStatus IN :statuses ORDER BY o.createdAt DESC")
+    List<Order> findByPaymentStatusIn(@Param("statuses") List<Order.PaymentStatus> statuses);
+
+    // Active orders needing attention
+    @Query("SELECT o FROM Order o WHERE o.orderStatus IN ('PENDING', 'CONFIRMED', 'PROCESSING') ORDER BY o.createdAt ASC")
     List<Order> findActiveOrders();
 
-    @Query("SELECT o FROM Order o WHERE o.status = 'PENDING' AND o.createdAt < :cutoffTime")
-    List<Order> findPendingOrdersOlderThan(@Param("cutoffTime") LocalDateTime cutoffTime);
+    // Age verification queries
+    @Query("SELECT o FROM Order o WHERE o.requiresAgeVerification = true AND o.ageVerifiedAt IS NULL")
+    List<Order> findOrdersRequiringAgeVerification();
+    
+    @Query("SELECT o FROM Order o WHERE o.requiresAgeVerification = true AND o.ageVerifiedAt IS NOT NULL")
+    List<Order> findAgeVerifiedOrders();
 
-    // Payment status queries
-    @Query("SELECT o FROM Order o WHERE o.paymentStatus = :paymentStatus")
-    List<Order> findByPaymentStatus(@Param("paymentStatus") Order.PaymentStatus paymentStatus);
+    // Risk assessment queries
+    @Query("SELECT o FROM Order o WHERE o.riskLevel = :riskLevel ORDER BY o.createdAt DESC")
+    List<Order> findOrdersByRiskLevel(@Param("riskLevel") Order.RiskLevel riskLevel);
+    
+    @Query("SELECT o FROM Order o WHERE o.riskLevel IN ('HIGH', 'BLOCKED') ORDER BY o.riskScore DESC")
+    List<Order> findHighRiskOrders();
 
-    @Query("SELECT o FROM Order o WHERE o.paymentStatus = 'PENDING' AND o.createdAt < :cutoffTime")
-    List<Order> findUnpaidOrdersOlderThan(@Param("cutoffTime") LocalDateTime cutoffTime);
-
-    // Fulfillment status queries
-    @Query("SELECT o FROM Order o WHERE o.fulfillmentStatus = :fulfillmentStatus")
-    List<Order> findByFulfillmentStatus(@Param("fulfillmentStatus") Order.FulfillmentStatus fulfillmentStatus);
-
-    @Query("SELECT o FROM Order o WHERE o.fulfillmentStatus = 'PENDING' ORDER BY o.createdAt ASC")
+    // Fulfillment and shipping queries
+    @Query("SELECT o FROM Order o WHERE o.fulfillmentStatus IN ('UNFULFILLED', 'PARTIALLY_FULFILLED') " +
+           "AND o.orderStatus NOT IN ('CANCELLED', 'REFUNDED') ORDER BY o.createdAt ASC")
     List<Order> findOrdersAwaitingFulfillment();
+    
+    @Query("SELECT o FROM Order o WHERE o.fulfillmentStatus = 'SHIPPED' AND o.deliveredAt IS NULL " +
+           "ORDER BY o.shippedAt ASC")
+    List<Order> findShippedOrdersAwaitingDelivery();
+
+    // Canadian province-based queries
+    @Query("SELECT o FROM Order o WHERE o.shippingProvince = :province ORDER BY o.createdAt DESC")
+    List<Order> findOrdersByProvince(@Param("province") String province);
+    
+    @Query("SELECT o.shippingProvince, COUNT(o), SUM(o.totalAmount) FROM Order o " +
+           "WHERE o.shippingProvince IS NOT NULL " +
+           "GROUP BY o.shippingProvince ORDER BY COUNT(o) DESC")
+    List<Object[]> getOrderStatsByProvince();
 
     // Date range queries
-    @Query("SELECT o FROM Order o WHERE o.createdAt >= :startDate AND o.createdAt <= :endDate")
-    List<Order> findOrdersInPeriod(@Param("startDate") LocalDateTime startDate, 
-                                  @Param("endDate") LocalDateTime endDate);
-
-    @Query("SELECT o FROM Order o WHERE o.shippedAt >= :startDate AND o.shippedAt <= :endDate")
-    List<Order> findOrdersShippedInPeriod(@Param("startDate") LocalDateTime startDate,
-                                         @Param("endDate") LocalDateTime endDate);
-
-    // Value-based queries
-    @Query("SELECT o FROM Order o WHERE o.totalAmount >= :minAmount ORDER BY o.totalAmount DESC")
-    Page<Order> findHighValueOrders(@Param("minAmount") BigDecimal minAmount, Pageable pageable);
-
-    @Query("SELECT o FROM Order o WHERE o.totalAmount BETWEEN :minAmount AND :maxAmount")
-    List<Order> findOrdersByValueRange(@Param("minAmount") BigDecimal minAmount,
-                                      @Param("maxAmount") BigDecimal maxAmount);
-
-    // Canadian tax queries
-    @Query("SELECT o FROM Order o WHERE o.taxJurisdiction = :province")
-    List<Order> findOrdersByProvince(@Param("province") String province);
-
-    @Query("SELECT o.taxJurisdiction, COUNT(o), SUM(o.taxAmount) FROM Order o " +
-           "WHERE o.taxJurisdiction IS NOT NULL AND o.createdAt >= :startDate " +
-           "GROUP BY o.taxJurisdiction")
-    List<Object[]> getTaxStatsByProvince(@Param("startDate") LocalDateTime startDate);
-
-    // Shipping queries
-    @Query("SELECT o FROM Order o WHERE o.shippingMethod = :shippingMethod")
-    List<Order> findByShippingMethod(@Param("shippingMethod") Order.ShippingMethod shippingMethod);
-
-    @Query("SELECT o FROM Order o WHERE o.isFreeShipping = true")
-    List<Order> findOrdersWithFreeShipping();
-
-    @Query("SELECT o FROM Order o WHERE o.requiresAgeVerificationDelivery = true")
-    List<Order> findOrdersRequiringAgeVerificationDelivery();
-
-    // Analytics queries
-    @Query("SELECT COUNT(o) FROM Order o WHERE o.status = 'COMPLETED'")
-    Long countCompletedOrders();
-
-    @Query("SELECT SUM(o.totalAmount) FROM Order o WHERE o.status = 'COMPLETED' AND o.createdAt >= :startDate")
-    BigDecimal getTotalRevenueSince(@Param("startDate") LocalDateTime startDate);
-
-    @Query("SELECT AVG(o.totalAmount) FROM Order o WHERE o.status = 'COMPLETED'")
-    BigDecimal getAverageOrderValue();
-
-    @Query("SELECT COUNT(DISTINCT o.user.id) FROM Order o WHERE o.createdAt >= :startDate")
-    Long countUniqueCustomersSince(@Param("startDate") LocalDateTime startDate);
-
-    // Daily/monthly stats
-    @Query("SELECT DATE(o.createdAt), COUNT(o), SUM(o.totalAmount) FROM Order o " +
-           "WHERE o.createdAt >= :startDate AND o.createdAt <= :endDate " +
-           "GROUP BY DATE(o.createdAt) ORDER BY DATE(o.createdAt)")
-    List<Object[]> getDailyOrderStats(@Param("startDate") LocalDateTime startDate,
+    @Query("SELECT o FROM Order o WHERE o.createdAt BETWEEN :startDate AND :endDate ORDER BY o.createdAt DESC")
+    List<Order> findOrdersInDateRange(@Param("startDate") LocalDateTime startDate, 
                                      @Param("endDate") LocalDateTime endDate);
 
-    @Query("SELECT EXTRACT(MONTH FROM o.createdAt), EXTRACT(YEAR FROM o.createdAt), COUNT(o), SUM(o.totalAmount) " +
-           "FROM Order o WHERE o.createdAt >= :startDate " +
-           "GROUP BY EXTRACT(YEAR FROM o.createdAt), EXTRACT(MONTH FROM o.createdAt) " +
-           "ORDER BY EXTRACT(YEAR FROM o.createdAt), EXTRACT(MONTH FROM o.createdAt)")
-    List<Object[]> getMonthlyOrderStats(@Param("startDate") LocalDateTime startDate);
+    // Amount-based queries
+    @Query("SELECT o FROM Order o WHERE o.totalAmount BETWEEN :minAmount AND :maxAmount ORDER BY o.totalAmount DESC")
+    List<Order> findOrdersByAmountRange(@Param("minAmount") BigDecimal minAmount, 
+                                       @Param("maxAmount") BigDecimal maxAmount);
 
-    // Customer analysis
-    @Query("SELECT o.user.id, COUNT(o), SUM(o.totalAmount), MAX(o.createdAt) FROM Order o " +
-           "WHERE o.user IS NOT NULL GROUP BY o.user.id ORDER BY SUM(o.totalAmount) DESC")
-    List<Object[]> getTopCustomersByValue();
+    // Canadian Tax Reporting (Compliance)
+    @Query("SELECT SUM(o.gstAmount), SUM(o.pstAmount), SUM(o.hstAmount), SUM(o.qstAmount) FROM Order o " +
+           "WHERE o.createdAt >= :startDate AND o.createdAt <= :endDate AND o.paymentStatus = 'PAID'")
+    List<Object[]> getTaxCollectedInPeriod(@Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
+    
+    @Query("SELECT o.taxJurisdiction, SUM(o.taxAmount), COUNT(o) FROM Order o " +
+           "WHERE o.createdAt >= :startDate AND o.createdAt <= :endDate AND o.paymentStatus = 'PAID' " +
+           "GROUP BY o.taxJurisdiction ORDER BY SUM(o.taxAmount) DESC")
+    List<Object[]> getTaxByJurisdiction(@Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
 
-    @Query("SELECT o.user.id, COUNT(o) FROM Order o " +
-           "WHERE o.user IS NOT NULL GROUP BY o.user.id HAVING COUNT(o) = 1")
-    List<Object[]> getOneTimeCustomers();
+    // Analytics and reporting queries
+    @Query("SELECT COUNT(o) FROM Order o WHERE o.createdAt >= :startDate AND o.createdAt <= :endDate")
+    Long countOrdersInPeriod(@Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
+    
+    @Query("SELECT SUM(o.totalAmount) FROM Order o WHERE o.createdAt >= :startDate AND o.createdAt <= :endDate " +
+           "AND o.paymentStatus = 'PAID'")
+    BigDecimal getTotalRevenueInPeriod(@Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
+    
+    @Query("SELECT AVG(o.totalAmount) FROM Order o WHERE o.paymentStatus = 'PAID'")
+    BigDecimal getAverageOrderValue();
+    
+    @Query("SELECT o.orderStatus, COUNT(o) FROM Order o GROUP BY o.orderStatus ORDER BY COUNT(o) DESC")
+    List<Object[]> getOrderStatusStats();
 
-    @Query("SELECT o.user.id, COUNT(o) FROM Order o " +
-           "WHERE o.user IS NOT NULL GROUP BY o.user.id HAVING COUNT(o) > 1")
-    List<Object[]> getRepeatCustomers();
+    // Guest order analytics
+    @Query("SELECT o FROM Order o WHERE o.isGuestOrder = true ORDER BY o.createdAt DESC")
+    List<Order> findGuestOrders();
+    
+    @Query("SELECT COUNT(o) FROM Order o WHERE o.isGuestOrder = true")
+    Long countGuestOrders();
+    
+    @Query("SELECT COUNT(o) FROM Order o WHERE o.user IS NOT NULL")
+    Long countUserOrders();
 
-    // Coupon usage queries
-    @Query("SELECT o FROM Order o WHERE o.appliedCouponCode IS NOT NULL")
-    List<Order> findOrdersWithCoupons();
-
-    @Query("SELECT o.appliedCouponCode, COUNT(o), SUM(o.couponDiscountAmount) FROM Order o " +
-           "WHERE o.appliedCouponCode IS NOT NULL " +
-           "GROUP BY o.appliedCouponCode ORDER BY COUNT(o) DESC")
-    List<Object[]> getCouponUsageStats();
+    // Email notification tracking
+    @Query("SELECT o FROM Order o WHERE o.confirmationEmailSent = false AND o.orderStatus != 'PENDING'")
+    List<Order> findOrdersNeedingConfirmationEmail();
+    
+    @Query("SELECT o FROM Order o WHERE o.shippingEmailSent = false AND o.fulfillmentStatus = 'SHIPPED'")
+    List<Order> findOrdersNeedingShippingEmail();
 
     // Search functionality
     @Query("SELECT o FROM Order o WHERE " +
-           "o.orderNumber LIKE CONCAT('%', :searchTerm, '%') OR " +
-           "LOWER(o.customerName) LIKE LOWER(CONCAT('%', :searchTerm, '%')) OR " +
-           "LOWER(o.customerEmail) LIKE LOWER(CONCAT('%', :searchTerm, '%'))")
+           "LOWER(o.orderNumber) LIKE LOWER(CONCAT('%', :searchTerm, '%')) OR " +
+           "LOWER(o.guestEmail) LIKE LOWER(CONCAT('%', :searchTerm, '%')) OR " +
+           "LOWER(o.shippingName) LIKE LOWER(CONCAT('%', :searchTerm, '%')) OR " +
+           "LOWER(o.trackingNumber) LIKE LOWER(CONCAT('%', :searchTerm, '%')) " +
+           "ORDER BY o.createdAt DESC")
     Page<Order> searchOrders(@Param("searchTerm") String searchTerm, Pageable pageable);
 
-    // Performance tracking
-    @Query("SELECT AVG(EXTRACT(EPOCH FROM (o.shippedAt - o.createdAt))/86400) FROM Order o " +
-           "WHERE o.shippedAt IS NOT NULL AND o.createdAt >= :startDate")
-    Double getAverageShippingTimeDays(@Param("startDate") LocalDateTime startDate);
+    // Bulk update operations for email notifications
+    @Modifying
+    @Query("UPDATE Order o SET o.confirmationEmailSent = true WHERE o.id IN :orderIds")
+    int markConfirmationEmailSent(@Param("orderIds") List<Long> orderIds);
+    
+    @Modifying
+    @Query("UPDATE Order o SET o.shippingEmailSent = true WHERE o.id IN :orderIds")
+    int markShippingEmailSent(@Param("orderIds") List<Long> orderIds);
 
-    @Query("SELECT AVG(EXTRACT(EPOCH FROM (o.deliveredAt - o.shippedAt))/86400) FROM Order o " +
-           "WHERE o.deliveredAt IS NOT NULL AND o.shippedAt IS NOT NULL AND o.shippedAt >= :startDate")
-    Double getAverageDeliveryTimeDays(@Param("startDate") LocalDateTime startDate);
-
-    // Returns and refunds
-    @Query("SELECT o FROM Order o WHERE o.hasReturns = true")
-    List<Order> findOrdersWithReturns();
-
-    @Query("SELECT o FROM Order o WHERE o.refundAmount > 0")
-    List<Order> findOrdersWithRefunds();
-
-    @Query("SELECT COUNT(o) * 100.0 / (SELECT COUNT(o2) FROM Order o2 WHERE o2.status = 'COMPLETED') " +
-           "FROM Order o WHERE o.hasReturns = true AND o.status = 'COMPLETED'")
-    Double getReturnRate();
+    // Advanced filtering for admin dashboard
+    @Query("SELECT o FROM Order o WHERE " +
+           "(:orderStatus IS NULL OR o.orderStatus = :orderStatus) AND " +
+           "(:paymentStatus IS NULL OR o.paymentStatus = :paymentStatus) AND " +
+           "(:fulfillmentStatus IS NULL OR o.fulfillmentStatus = :fulfillmentStatus) AND " +
+           "(:province IS NULL OR o.shippingProvince = :province) AND " +
+           "(:minAmount IS NULL OR o.totalAmount >= :minAmount) AND " +
+           "(:maxAmount IS NULL OR o.totalAmount <= :maxAmount) AND " +
+           "(:startDate IS NULL OR o.createdAt >= :startDate) AND " +
+           "(:endDate IS NULL OR o.createdAt <= :endDate) " +
+           "ORDER BY o.createdAt DESC")
+    Page<Order> findOrdersWithFilters(
+        @Param("orderStatus") Order.OrderStatus orderStatus,
+        @Param("paymentStatus") Order.PaymentStatus paymentStatus,
+        @Param("fulfillmentStatus") Order.FulfillmentStatus fulfillmentStatus,
+        @Param("province") String province,
+        @Param("minAmount") BigDecimal minAmount,
+        @Param("maxAmount") BigDecimal maxAmount,
+        @Param("startDate") LocalDateTime startDate,
+        @Param("endDate") LocalDateTime endDate,
+        Pageable pageable
+    );
 }

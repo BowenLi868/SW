@@ -289,6 +289,132 @@ public class EmailService {
                          "consent-confirmation", variables);
     }
 
+    // ⭐ ORDER NOTIFICATION METHODS
+    
+    // Order confirmation email
+    public void sendOrderConfirmationEmail(String to, Map<String, Object> templateData) {
+        try {
+            String subject = "Order Confirmation #" + templateData.get("orderNumber") + " - " + appName;
+            
+            Map<String, Object> variables = new HashMap<>(templateData);
+            variables.put("appName", appName);
+            variables.put("supportEmail", supportEmail);
+            variables.put("trackingUrl", "https://silkywhisper.com/track");
+            variables.put("privacyNotice", "Your order will be shipped discreetly with no identifying marks on the package.");
+            
+            sendTemplateEmail(to, subject, "order-confirmation", variables);
+            
+        } catch (Exception e) {
+            System.err.println("Failed to send order confirmation email: " + e.getMessage());
+            throw new RuntimeException("Failed to send order confirmation email", e);
+        }
+    }
+    
+    // Shipping notification email
+    public void sendShippingNotificationEmail(String to, Map<String, Object> templateData) {
+        try {
+            String orderNumber = (String) templateData.get("orderNumber");
+            String trackingNumber = (String) templateData.get("trackingNumber");
+            String carrier = (String) templateData.get("shippingCarrier");
+            
+            String subject = "Your Order #" + orderNumber + " Has Shipped - " + appName;
+            
+            Map<String, Object> variables = new HashMap<>(templateData);
+            variables.put("appName", appName);
+            variables.put("supportEmail", supportEmail);
+            variables.put("carrierTrackingUrl", generateTrackingUrl(carrier != null ? carrier : "canada post", trackingNumber));
+            variables.put("internalTrackingUrl", "https://silkywhisper.com/track/" + orderNumber);
+            variables.put("privacyNotice", "Your package is being shipped discreetly with no identifying marks.");
+            variables.put("deliveryNote", "Please ensure someone 19+ is available to receive the package as adult signature may be required.");
+            
+            sendTemplateEmail(to, subject, "order-shipped", variables);
+            
+        } catch (Exception e) {
+            System.err.println("Failed to send shipping notification email: " + e.getMessage());
+            throw new RuntimeException("Failed to send shipping notification email", e);
+        }
+    }
+    
+    // Order delivered notification
+    public void sendOrderDeliveredEmail(String to, Map<String, Object> templateData) {
+        try {
+            String orderNumber = (String) templateData.get("orderNumber");
+            String subject = "Your Order #" + orderNumber + " Has Been Delivered - " + appName;
+            
+            Map<String, Object> variables = new HashMap<>(templateData);
+            variables.put("appName", appName);
+            variables.put("supportEmail", supportEmail);
+            variables.put("reviewUrl", "https://silkywhisper.com/reviews/create?order=" + orderNumber);
+            variables.put("returnPolicyUrl", "https://silkywhisper.com/returns");
+            variables.put("contactUrl", "https://silkywhisper.com/contact");
+            
+            sendTemplateEmail(to, subject, "order-delivered", variables);
+            
+        } catch (Exception e) {
+            System.err.println("Failed to send delivery notification email: " + e.getMessage());
+            throw new RuntimeException("Failed to send delivery notification email", e);
+        }
+    }
+    
+    // Order cancelled notification
+    public void sendOrderCancelledEmail(String to, Map<String, Object> templateData) {
+        try {
+            String orderNumber = (String) templateData.get("orderNumber");
+            String subject = "Order #" + orderNumber + " Cancelled - " + appName;
+            
+            Map<String, Object> variables = new HashMap<>(templateData);
+            variables.put("appName", appName);
+            variables.put("supportEmail", supportEmail);
+            variables.put("refundInfo", "If payment was processed, refund will be issued within 3-5 business days.");
+            variables.put("shopUrl", "https://silkywhisper.com/shop");
+            
+            sendTemplateEmail(to, subject, "order-cancelled", variables);
+            
+        } catch (Exception e) {
+            System.err.println("Failed to send cancellation email: " + e.getMessage());
+            throw new RuntimeException("Failed to send cancellation email", e);
+        }
+    }
+    
+    // Order refund processed notification
+    public void sendRefundProcessedEmail(String to, Map<String, Object> templateData) {
+        try {
+            String orderNumber = (String) templateData.get("orderNumber");
+            String subject = "Refund Processed for Order #" + orderNumber + " - " + appName;
+            
+            Map<String, Object> variables = new HashMap<>(templateData);
+            variables.put("appName", appName);
+            variables.put("supportEmail", supportEmail);
+            variables.put("refundNote", "Refund will appear on your original payment method within 3-5 business days.");
+            
+            sendTemplateEmail(to, subject, "refund-processed", variables);
+            
+        } catch (Exception e) {
+            System.err.println("Failed to send refund notification email: " + e.getMessage());
+            throw new RuntimeException("Failed to send refund notification email", e);
+        }
+    }
+    
+    // Order status update notification (generic)
+    public void sendOrderStatusUpdateEmail(String to, Map<String, Object> templateData) {
+        try {
+            String orderNumber = (String) templateData.get("orderNumber");
+            String status = (String) templateData.get("orderStatus");
+            String subject = "Order #" + orderNumber + " Status Update - " + appName;
+            
+            Map<String, Object> variables = new HashMap<>(templateData);
+            variables.put("appName", appName);
+            variables.put("supportEmail", supportEmail);
+            variables.put("orderTrackingUrl", "https://silkywhisper.com/track/" + orderNumber);
+            
+            sendTemplateEmail(to, subject, "order-status-update", variables);
+            
+        } catch (Exception e) {
+            System.err.println("Failed to send status update email: " + e.getMessage());
+            throw new RuntimeException("Failed to send status update email", e);
+        }
+    }
+
     // Utility methods for URL generation
     private String generateSurveyUrl(Long messageId) {
         return "https://silkywhisper.com/support/survey/" + messageId;

@@ -14,59 +14,60 @@ import java.util.List;
 
 /**
  * Order Entity for Silky Whisper Shop
- * Implements Ontario-compliant order management with tax calculations and discreet packaging
+ * Comprehensive order management with Canadian compliance and adult content handling
  */
 @Entity
 @Table(name = "orders", indexes = {
-    @Index(name = "idx_order_number", columnList = "order_number", unique = true),
     @Index(name = "idx_order_user", columnList = "user_id"),
-    @Index(name = "idx_order_status", columnList = "status"),
-    @Index(name = "idx_order_created_at", columnList = "created_at"),
-    @Index(name = "idx_order_total", columnList = "total_amount"),
-    @Index(name = "idx_order_email", columnList = "email"),
-    @Index(name = "idx_order_payment_status", columnList = "payment_status")
+    @Index(name = "idx_order_number", columnList = "order_number"),
+    @Index(name = "idx_order_status", columnList = "order_status"),
+    @Index(name = "idx_order_payment_status", columnList = "payment_status"),
+    @Index(name = "idx_order_fulfillment", columnList = "fulfillment_status"),
+    @Index(name = "idx_order_created", columnList = "created_at"),
+    @Index(name = "idx_order_province", columnList = "shipping_province"),
+    @Index(name = "idx_order_age_verified", columnList = "age_verified_at")
 })
 @Data
-@EqualsAndHashCode(callSuper = true)
+@EqualsAndHashCode(callSuper = true, exclude = {"orderItems"})
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class Order extends BaseEntity {
 
+    // Order Identification
     @NotBlank(message = "Order number is required")
     @Size(max = 50, message = "Order number must not exceed 50 characters")
-    @Column(name = "order_number", unique = true, nullable = false, length = 50)
+    @Column(name = "order_number", nullable = false, unique = true, length = 50)
     private String orderNumber;
 
     // Customer Information
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
-    private User user;
+    private User user; // Can be null for guest orders
 
-    @NotBlank(message = "Email is required")
-    @Size(max = 100, message = "Email must not exceed 100 characters")
-    @Column(name = "email", nullable = false, length = 100)
-    private String email;
+    @Size(max = 255, message = "Guest email must not exceed 255 characters")
+    @Column(name = "guest_email", length = 255)
+    private String guestEmail;
 
-    @Size(max = 20, message = "Phone must not exceed 20 characters")
-    @Column(name = "phone", length = 20)
-    private String phone;
-
-    // Order Status
-    @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, length = 20)
+    @Column(name = "is_guest_order", nullable = false)
     @Builder.Default
-    private OrderStatus status = OrderStatus.PENDING;
+    private Boolean isGuestOrder = false;
 
+    // Order Status Management
     @Enumerated(EnumType.STRING)
-    @Column(name = "fulfillment_status", length = 20)
+    @Column(name = "order_status", nullable = false, length = 30)
     @Builder.Default
-    private FulfillmentStatus fulfillmentStatus = FulfillmentStatus.UNFULFILLED;
+    private OrderStatus orderStatus = OrderStatus.PENDING;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "payment_status", nullable = false, length = 20)
+    @Column(name = "payment_status", nullable = false, length = 30)
     @Builder.Default
     private PaymentStatus paymentStatus = PaymentStatus.PENDING;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "fulfillment_status", nullable = false, length = 30)
+    @Builder.Default
+    private FulfillmentStatus fulfillmentStatus = FulfillmentStatus.UNFULFILLED;
 
     // Financial Details
     @NotNull(message = "Subtotal is required")
@@ -277,6 +278,14 @@ public class Order extends BaseEntity {
     @Builder.Default
     private List<OrderItem> orderItems = new ArrayList<>();
 
+    // Delivery tracking
+    @Column(name = "customer_confirmed_delivery", nullable = false)
+    @Builder.Default
+    private Boolean customerConfirmedDelivery = false;
+    
+    @Column(name = "shipping_label_url", length = 500)
+    private String shippingLabelUrl;
+
     // Analytics
     @Column(name = "referrer_source", length = 100)
     private String referrerSource;
@@ -439,44 +448,142 @@ public class Order extends BaseEntity {
                 .sum();
     }
 
-    // Enums
+    // Order Status Enums
     public enum OrderStatus {
-        PENDING,
-        CONFIRMED,
-        PROCESSING,
-        FULFILLED,
-        PARTIALLY_FULFILLED,
-        CANCELLED,
-        REFUNDED
-    }
-
-    public enum FulfillmentStatus {
-        UNFULFILLED,
-        PARTIALLY_FULFILLED,
-        FULFILLED,
-        SHIPPED,
-        DELIVERED,
-        RETURNED
-    }
-
-    public enum PaymentStatus {
-        PENDING,
-        PAID,
-        PARTIALLY_PAID,
-        REFUNDED,
-        PARTIALLY_REFUNDED,
-        FAILED,
-        CANCELLED
-    }
-
-    public enum ShippingMethod {
-        STANDARD_SHIPPING("Standard Shipping"),
-        EXPEDITED_SHIPPING("Express Shipping"),
-        STORE_PICKUP("Store Pickup");
+        PENDING("Pending"),
+        CONFIRMED("Confirmed"),
+        PROCESSING("Processing"),
+        SHIPPED("Shipped"),
+        DELIVERED("Delivered"),
+        CANCELLED("Cancelled"),
+        RETURNED("Returned"),
+        REFUNDED("Refunded"),
+        ON_HOLD("On Hold"),
+        FAILED("Failed");
 
         private final String displayName;
 
-        ShippingMethod(String displayName) {
+        OrderStatus(String displayName) {
+            this.displayName = displayName;
+        }
+
+        public String getDisplayName() {
+            return displayName;
+        }
+
+        public boolean isActive() {
+            return this != CANCELLED && this != RETURNED && this != REFUNDED && this != FAILED;
+        }
+
+        public boolean canBeCancelled() {
+            return this == PENDING || this == CONFIRMED || this == ON_HOLD;
+        }
+
+        public boolean canBeShipped() {
+            return this == CONFIRMED || this == PROCESSING;
+        }
+    }
+
+    public enum PaymentStatus {
+        PENDING("Pending"),
+        AUTHORIZED("Authorized"),
+        PAID("Paid"),
+        PARTIALLY_PAID("Partially Paid"),
+        REFUNDED("Refunded"),
+        PARTIALLY_REFUNDED("Partially Refunded"),
+        FAILED("Failed"),
+        CANCELLED("Cancelled"),
+        EXPIRED("Expired");
+
+        private final String displayName;
+
+        PaymentStatus(String displayName) {
+            this.displayName = displayName;
+        }
+
+        public String getDisplayName() {
+            return displayName;
+        }
+
+        public boolean isPaid() {
+            return this == PAID || this == PARTIALLY_PAID;
+        }
+
+        public boolean canBeRefunded() {
+            return this == PAID || this == PARTIALLY_PAID;
+        }
+    }
+
+    public enum FulfillmentStatus {
+        UNFULFILLED("Unfulfilled"),
+        PARTIALLY_FULFILLED("Partially Fulfilled"),
+        FULFILLED("Fulfilled"),
+        SHIPPED("Shipped"),
+        DELIVERED("Delivered"),
+        RETURNED("Returned"),
+        CANCELLED("Cancelled");
+
+        private final String displayName;
+
+        FulfillmentStatus(String displayName) {
+            this.displayName = displayName;
+        }
+
+        public String getDisplayName() {
+            return displayName;
+        }
+
+        public boolean isCompleted() {
+            return this == FULFILLED || this == DELIVERED;
+        }
+
+        public boolean canBeShipped() {
+            return this == UNFULFILLED || this == PARTIALLY_FULFILLED;
+        }
+    }
+
+    public enum ShippingMethod {
+        STANDARD_SHIPPING("Standard Shipping", 5, 7),
+        EXPEDITED_SHIPPING("Express Shipping", 2, 3),
+        OVERNIGHT_SHIPPING("Overnight Shipping", 1, 1),
+        STORE_PICKUP("Store Pickup", 0, 0);
+
+        private final String displayName;
+        private final int minDays;
+        private final int maxDays;
+
+        ShippingMethod(String displayName, int minDays, int maxDays) {
+            this.displayName = displayName;
+            this.minDays = minDays;
+            this.maxDays = maxDays;
+        }
+
+        public String getDisplayName() {
+            return displayName;
+        }
+
+        public int getMinDays() {
+            return minDays;
+        }
+
+        public int getMaxDays() {
+            return maxDays;
+        }
+
+        public boolean requiresShipping() {
+            return this != STORE_PICKUP;
+        }
+    }
+
+    public enum RiskLevel {
+        LOW("Low Risk"),
+        MEDIUM("Medium Risk"),
+        HIGH("High Risk"),
+        BLOCKED("Blocked");
+
+        private final String displayName;
+
+        RiskLevel(String displayName) {
             this.displayName = displayName;
         }
 
